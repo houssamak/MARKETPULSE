@@ -1,6 +1,31 @@
 # Suivi du périmètre de Hiba Sabri
 
-## Phase actuelle
+## Phase 2 · Contrats et environnement Big Data
+
+**Validation technique réussie** sur `feature/data-contracts-environment`, créée depuis `develop` au commit `dbfd166` après fusion de la PR #1. Les conventions des [contrats](DATA_CONTRACTS.md) sont proposées à la revue de l’équipe. La phase 2 a été autorisée avec la réception WebSocket réelle de phase 1 encore en attente.
+
+### Livrables et décisions
+
+- `contracts/` regroupe les énumérations, les contraintes communes, les quatre modèles Pydantic et cinq schémas Spark. La clé métier associe symbole, minute UTC et flux. L’UUID identifie l’événement. Une enveloppe peut porter un payload invalide et la quarantaine conserve son texte et plusieurs motifs.
+- `config/paths.py`, `config/spark.py`, `.env.example` et `.gitignore` définissent la session Delta UTC, les emplacements configurables et les exclusions locales.
+- `requirements-bigdata.txt` complète le socle Alpaca dans le même environnement. Les versions ont été vérifiées avec Python 3.11.0, Temurin 21.0.13.1, PySpark 4.0.5, Delta 4.0.1, Pydantic 2.14.4, confluent-kafka 2.12.2 et Great Expectations 1.25.0. La version Spark respecte à la fois la matrice Delta et la contrainte de l’extra Spark de Great Expectations.
+- `tests/test_contracts.py`, `tests/test_spark_schemas.py` et `tests/integration/test_spark_delta.py` couvrent modèles, configuration et stockage. Le [guide de reproduction](learning/02_DATA_CONTRACTS_ENVIRONMENT.md) accompagne le dictionnaire de données. Le suivi, la feuille de route et `AGENTS.md` incluent les consignes Git et les règles de validation.
+
+### Vérifications effectuées
+
+| Contrôle | Résultat |
+| --- | --- |
+| Non-régression Alpaca | 22 tests simulés réussis, aucun nouvel appel à Alpaca |
+| Contrats et configuration | 45 tests des modèles et 6 tests des schémas et paramètres réussis |
+| Spark et Delta locaux | 1 test réussi, 2 bougies synthétiques écrites et relues, schéma affiché, valeurs et instants UTC vérifiés, commit JSON dans `_delta_log` |
+| Suite complète | 74 réussites, 0 échec en 59,47 secondes |
+| Contrôles complémentaires | `pip check` réussi, imports Kafka et Great Expectations réussis, quatre exemples JSON validés avec aller-retour |
+
+Le processus de test a utilisé le JDK 21 présent dans le PATH en remplacement du JDK 25 indiqué par `JAVA_HOME` pour ce processus uniquement. Spark a signalé des copies temporaires de JAR verrouillées à l’arrêt sous Windows. Les deux dossiers temporaires concernés ont été nettoyés après la sortie de Java. Les tables de test ont été supprimées automatiquement. Le moteur Docker local était arrêté. Les essais ont utilisé directement Spark et Delta sous Windows.
+
+Houssam doit pouvoir examiner la jointure sur le symbole et les secteurs inconnus. Avec Zakaria, valider les volumes, les chemins de checkpoints et le nom du futur topic. La prochaine étape de développement, le collecteur historique, attend une autorisation explicite.
+
+## Phase 1 · Historique des validations
 
 **Phase 1 · Initialisation et validation de la source Alpaca — PARTIELLEMENT VALIDÉE le 18 décembre 2026.**
 
@@ -45,5 +70,3 @@ Le dépôt local `MARKETPULSE` utilise `https://github.com/houssamak/MARKETPULSE
 ## Reste à valider
 
 Relancer `python -m ingestion.check_stream --duration 120` depuis le `.venv` durant une séance de marché active. Une bougie IEX réelle doit parvenir au callback pour achever la validation du streaming. Aucune erreur de connexion ou d’autorisation Alpaca n’a été observée lors du premier essai.
-
-La prochaine phase prévue porte sur les contrats de données et l’environnement Big Data. Elle demeure soumise à la validation de la phase 1 et à l’autorisation de l’utilisatrice.

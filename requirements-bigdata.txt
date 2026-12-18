@@ -1,0 +1,6 @@
+-r requirements-ingestion.txt
+pydantic==2.14.4
+pyspark==4.0.5
+delta-spark==4.0.1
+confluent-kafka==2.12.2
+great-expectations[spark]==1.25.0

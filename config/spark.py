@@ -1,0 +1,37 @@
+"""Build a local Spark session with the Delta Lake extensions."""
+
+import sys
+from pathlib import Path
+
+from delta import configure_spark_with_delta_pip
+from pyspark.sql import SparkSession
+
+from .paths import LakehousePaths, settings
+
+
+def create_spark_session(
+    app_name: str | None = None,
+    master: str | None = None,
+    shuffle_partitions: int | None = None,
+    warehouse: Path | None = None,
+) -> SparkSession:
+    """Start or reuse a Delta-enabled session. The caller owns its lifecycle."""
+    env = settings()
+    if shuffle_partitions is None:
+        shuffle_partitions = int(env.get("MP_SPARK_SHUFFLE_PARTITIONS") or "4")
+    if shuffle_partitions < 1:
+        raise ValueError("Spark requires at least one shuffle partition")
+    storage = warehouse or LakehousePaths.from_env().warehouse
+    builder = (
+        SparkSession.builder
+        .appName(app_name or env.get("MP_SPARK_APP_NAME") or "MarketPulse")
+        .master(master or env.get("MP_SPARK_MASTER") or "local[2]")
+        .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
+        .config("spark.sql.warehouse.dir", storage.resolve().as_uri())
+        .config("spark.ui.enabled", "false")
+        .config("spark.pyspark.python", env.get("PYSPARK_PYTHON") or sys.executable)
+        .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+        .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+    )
+    return configure_spark_with_delta_pip(builder).getOrCreate()
