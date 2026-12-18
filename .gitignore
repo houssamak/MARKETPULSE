@@ -1,0 +1,36 @@
+# Secrets
+.env
+.env.*
+!.env.example
+.envrc
+secrets/
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Market data
+data/*
+
+# Spark
+checkpoints/
+spark-warehouse/
+
+# Temporary files
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+.vs/
