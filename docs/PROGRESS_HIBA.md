@@ -1,10 +1,11 @@
 # Suivi du périmètre de Hiba Sabri
 
-## Reprise autonome · Phases 6 à 10
+## Reprise autonome · Phase 10
 
-- Phase 5 fusionnée via la PR #5 au commit `09a0210`. Branche active `feature/nifi-kafka-ingestion`. Kafka isolé `marketpulse-hiba-kafka-1` écoute sur `localhost:19092`. Téléchargement NiFi 1.28.1 puis provisionnement via `ingestion.nifi_flow` lancés dans le projet Compose `marketpulse-hiba`. Vérifier le démarrage et lancer `tests/integration/nifi/check_flow.py` avec `MP_NIFI_SPOOL` pointant vers `data/hiba-integration/outbox`.
-- Les fichiers de streaming, Silver, qualité et démonstration sont préparés dans le dossier de travail. Les indexations doivent rester distinctes. Tests ciblés en cours avec `tests/integration/test_bronze_stream.py` et `tests/integration/test_historical_quality.py`. Le parcours historique jusqu’à la quarantaine a déjà réussi sur 6 024 bougies et un rejet synthétique. Les contrôles ont été étendus aux corrections concurrentes et à la réception Kafka.
-- La campagne longue a franchi 127 lots et 896 063 observations sans échec au dernier relevé. En cas d’interruption, configurer `MP_RAW_HISTORY=data/campaigns/iex-2024-2026/raw` et `MP_HISTORICAL_CHECKPOINT_PATH=data/campaigns/iex-2024-2026/checkpoints`, puis reprendre avec `python -m ingestion.historical.cli collect --universe config/symbols.yaml --start 2024-12-18 --end 2026-12-18 --resume`.
+- Phases 3 à 9 fusionnées via les PR #3 à #9. NiFi 1.28.1 et Kafka 3.9.1 sont actifs dans le Compose isolé `marketpulse-hiba`. Douze événements Replay reçus avec leurs clés, partition 0 et offsets 30 à 41.
+- Validation finale locale. 130 tests réussis, aucun échec. La démonstration historique et Replay a traité 6 096 événements, dont 6 094 valides et deux messages synthétiques mal formés conservés en quarantaine. Silver contient 6 024 bougies distinctes et 50 instruments. Les versions divergentes restent dans Bronze. Le redémarrage Kafka reprend les offsets sans doublon technique.
+- Branche `feature/hiba-final-integration`. Entrée de démonstration `scripts/demo_hiba.ps1`, avec `-Streaming` et `MP_NIFI_SPOOL` réglé sur `data/hiba-integration/outbox` pour le parcours NiFi. Résultats Delta de la démonstration sous `data/hiba-demo/lakehouse`. La réception de bougies live en séance reste à vérifier.
+- La campagne longue a franchi 784 lots et 6 065 136 observations sans échec au relevé du 19 décembre 2026 à 20:56 UTC. Le rapport et les manifestes locaux font foi pour le dernier état. En cas d’interruption, configurer `MP_RAW_HISTORY=data/campaigns/iex-2024-2026/raw` et `MP_HISTORICAL_CHECKPOINT_PATH=data/campaigns/iex-2024-2026/checkpoints`, puis reprendre avec `python -m ingestion.historical.cli collect --universe config/symbols.yaml --start 2024-12-18 --end 2026-12-18 --resume`.
 
 ## Reprise autonome · Phase 5
 
