@@ -1,5 +1,32 @@
 # Suivi du périmètre de Hiba Sabri
 
+## Phase 3 · Collecteur historique Python
+
+**Validation technique locale réussie le 19 décembre 2026** sur `feature/historical-data-collector`, créée depuis `develop` au commit de fusion `83243b9`. La phase 2 a été validée et fusionnée dans la PR #2. La réception WebSocket réelle de phase 1 reste à confirmer.
+
+### Livrables et tests
+
+- `ingestion/historical/` fournit la CLI, les lots, la pagination via le SDK, les temporisations par page, les écritures JSONL atomiques, les manifestes persistants et le référentiel. Les contrats de phase 2 sont réutilisés. Le fichier `config/symbols.yaml` propose 50 symboles distincts. Les paramètres figurent dans `.env.example` et le lecteur YAML déjà installé est fixé dans `requirements-ingestion.txt`.
+- [Guide technique](HISTORICAL_INGESTION.md) et [support de soutenance](learning/03_HISTORICAL_COLLECTOR.md). Le futur lecteur Spark devra sélectionner les fichiers intègres du plan voulu. Le mois du répertoire identifie le début de la fenêtre.
+- `tests/test_historical_collector.py` couvre 49 scénarios simulés. Les 74 tests précédents, dont l’intégration locale Spark et Delta, ont réussi. Au total, 122 tests unitaires et une intégration réussis, zéro échec. `pip check` a réussi.
+
+### Validation réelle limitée
+
+Du 11 décembre 2026 à 00:00 UTC au 18 décembre à 00:00 UTC exclu, Alpaca IEX a fourni **6 024 bougies** sur cinq dates de cotation. La première observation est datée du 11 à 13:09 UTC, la dernière du 17 à 21:49 UTC.
+
+| Mesure | Résultat |
+| --- | --- |
+| Symboles | AAPL 2 015, MSFT 1 994, NVDA 2 015 |
+| Première exécution | Une page HTTP, aucune relance, limite annoncée 200, durée de collecte 1,516 s |
+| Fichier local | Un JSONL de 2 076 846 octets, checkpoint COMPLETED avec une tentative et empreinte vérifiée |
+| Relecture | 6 024 enveloppes et UUID distincts, 6 024 observations compatibles avec MarketBar après correspondance des champs |
+| Relance identique puis reprise explicite | Un lot ignoré et zéro requête HTTP à chaque fois |
+| Actifs Alpaca paper | 50 actifs sur 50, secteur null pour tous, instantané de 11 069 octets au 19 décembre 2026 à 00:23:34 UTC |
+
+### Collecte massive en attente d’autorisation
+
+Le dry-run du 19 décembre 2026 projette 105 fenêtres et 1 050 lots du 18 décembre 2024 au 18 décembre 2026 exclu. Le scénario de dimensionnement donne environ 9,82 millions de lignes, 4,42 Go de JSONL, 1 050 à 2 100 appels selon les hypothèses de pagination et environ deux heures pour le second scénario. Ces estimations restent sensibles aux volumes IEX, aux pages courtes et aux relances. Seule la collecte sur trois symboles a été exécutée. Le démarrage de la phase 4 demande une autorisation séparée.
+
 ## Phase 2 · Contrats et environnement Big Data
 
 **Validation technique réussie** sur `feature/data-contracts-environment`, créée depuis `develop` au commit `dbfd166` après fusion de la PR #1. Les conventions des [contrats](DATA_CONTRACTS.md) sont proposées à la revue de l’équipe. La phase 2 a été autorisée avec la réception WebSocket réelle de phase 1 encore en attente.
@@ -23,7 +50,7 @@
 
 Le processus de test a utilisé le JDK 21 présent dans le PATH en remplacement du JDK 25 indiqué par `JAVA_HOME` pour ce processus uniquement. Spark a signalé des copies temporaires de JAR verrouillées à l’arrêt sous Windows. Les deux dossiers temporaires concernés ont été nettoyés après la sortie de Java. Les tables de test ont été supprimées automatiquement. Le moteur Docker local était arrêté. Les essais ont utilisé directement Spark et Delta sous Windows.
 
-Houssam doit pouvoir examiner la jointure sur le symbole et les secteurs inconnus. Avec Zakaria, valider les volumes, les chemins de checkpoints et le nom du futur topic. La prochaine étape de développement, le collecteur historique, attend une autorisation explicite.
+Houssam doit pouvoir examiner la jointure sur le symbole et les secteurs inconnus. Avec Zakaria, valider les volumes, les chemins de checkpoints et le nom du futur topic.
 
 ## Phase 1 · Historique des validations
 
