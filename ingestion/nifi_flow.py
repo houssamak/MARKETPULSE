@@ -47,7 +47,7 @@ def provision(session: requests.Session, base: str, inbox: str, rejects: str,
         "symbol_valid": "${kafka.key:matches('^[A-Z][A-Z0-9.\\-]*$')}",
     }, 700)
     kafka = processor("Publier vers Kafka", "org.apache.nifi.processors.kafka.pubsub.PublishKafka_2_6", {
-        "bootstrap.servers": brokers, "topic": topic, "acks": "Guarantee Replicated Delivery",
+        "bootstrap.servers": brokers, "topic": topic, "acks": "all",
         "use-transactions": "false", "Failure Strategy": "Rollback",
         "enable.idempotence": "true",
     }, 860, ["success"])
