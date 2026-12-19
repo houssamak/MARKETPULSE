@@ -1,5 +1,12 @@
 # Suivi du périmètre de Hiba Sabri
 
+## Reprise autonome · Phase 5
+
+- Phase 4 fusionnée via la PR #4 au commit `3d6be84`.
+- Branche `feature/live-collector-replay`. `python -m ingestion.realtime` écrit les événements live et replay dans une boîte d’envoi atomique. Le SDK gère les reconnexions IEX et les souscriptions aux bougies et corrections. Le replay trie les timestamps originaux sur disque.
+- Cinq observations réelles rejouées localement. 124 tests unitaires réussis, dont le rejeu et les callbacks live et correction simulés. Le test live en séance reste en attente, le 19 décembre 2026 étant un samedi.
+- Action suivante. Provisionner le flow `GetFile → EvaluateJsonPath → PublishKafka` de l’environnement isolé et contrôler les offsets Kafka.
+
 ## Reprise autonome · Phase 4
 
 - Phase 3 fusionnée via la PR #3 au commit `ea95cb6`. La campagne IEX 50 actions du 18 décembre 2024 au 18 décembre 2026 exclu a démarré avec des checkpoints sous `data/campaigns/iex-2024-2026/checkpoints` et des JSONL sous `data/campaigns/iex-2024-2026/raw`. Les deux répertoires sont locaux et ignorés.
