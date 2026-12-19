@@ -1,5 +1,11 @@
 # Suivi du périmètre de Hiba Sabri
 
+## Reprise autonome · Phases 6 à 10
+
+- Phase 5 fusionnée via la PR #5 au commit `09a0210`. Branche active `feature/nifi-kafka-ingestion`. Kafka isolé `marketpulse-hiba-kafka-1` écoute sur `localhost:19092`. Téléchargement NiFi 1.28.1 puis provisionnement via `ingestion.nifi_flow` lancés dans le projet Compose `marketpulse-hiba`. Vérifier le démarrage et lancer `tests/integration/nifi/check_flow.py` avec `MP_NIFI_SPOOL` pointant vers `data/hiba-integration/outbox`.
+- Les fichiers de streaming, Silver, qualité et démonstration sont préparés dans le dossier de travail. Les indexations doivent rester distinctes. Tests ciblés en cours avec `tests/integration/test_bronze_stream.py` et `tests/integration/test_historical_quality.py`. Le parcours historique jusqu’à la quarantaine a déjà réussi sur 6 024 bougies et un rejet synthétique. Les contrôles ont été étendus aux corrections concurrentes et à la réception Kafka.
+- La campagne longue a franchi 127 lots et 896 063 observations sans échec au dernier relevé. En cas d’interruption, configurer `MP_RAW_HISTORY=data/campaigns/iex-2024-2026/raw` et `MP_HISTORICAL_CHECKPOINT_PATH=data/campaigns/iex-2024-2026/checkpoints`, puis reprendre avec `python -m ingestion.historical.cli collect --universe config/symbols.yaml --start 2024-12-18 --end 2026-12-18 --resume`.
+
 ## Reprise autonome · Phase 5
 
 - Phase 4 fusionnée via la PR #4 au commit `3d6be84`.
