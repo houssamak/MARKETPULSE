@@ -43,7 +43,7 @@ Dans une intervention pour Hiba, développer uniquement son périmètre. Préser
 - Créer ou réutiliser une branche `feature/…` par fonctionnalité. Inspecter le statut et l’historique avant la synchronisation. Préserver les modifications existantes et le travail des collègues. Intégrer les mises à jour de `develop` dans la branche de fonctionnalité sans réécrire son historique publié.
 - Indexer les fichiers concernés avec `git add`, vérifier le contenu indexé et créer des commits avec des messages professionnels qui décrivent le changement.
 - Exécuter les tests applicables et pousser automatiquement la branche de fonctionnalité sur GitHub après leur réussite. Documenter les validations différées et conserver le statut partiel de la phase tant qu’un critère obligatoire reste en attente.
-- Créer une Pull Request vers `develop` lorsque l’accès GitHub le permet. Attendre l’autorisation explicite de l’utilisatrice avant toute fusion de Pull Request.
+- Créer une Pull Request vers `develop` et fusionner automatiquement les seules Pull Requests de Hiba dont les tests obligatoires sont validés, après vérification de la fusionnabilité et des contrôles GitHub. Toute autre fusion requiert une autorisation distincte.
 - Les pushes directs vers `develop`, les force pushes et les opérations Git destructives sont interdits. Si une divergence ou un conflit menace le travail des collègues, préserver les deux versions et demander une décision avant de poursuivre.
 
 ## Sécurité
