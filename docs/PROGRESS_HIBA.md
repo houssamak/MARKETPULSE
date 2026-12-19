@@ -1,5 +1,12 @@
 # Suivi du périmètre de Hiba Sabri
 
+## Reprise autonome · Phase 4
+
+- Phase 3 fusionnée via la PR #3 au commit `ea95cb6`. La campagne IEX 50 actions du 18 décembre 2024 au 18 décembre 2026 exclu a démarré avec des checkpoints sous `data/campaigns/iex-2024-2026/checkpoints` et des JSONL sous `data/campaigns/iex-2024-2026/raw`. Les deux répertoires sont locaux et ignorés.
+- Branche `feature/spark-batch-bronze`. `python -m lakehouse.historical` lit les lots terminés du plan courant, contrôle les empreintes et écrit Bronze Delta par date UTC de réception. La relance insère seulement les identifiants absents.
+- Non-régression de phase 3 confirmée avec 123 tests. L’intégration Bronze réelle a réussi sur les 6 024 lignes avec deux chargements, schéma, métadonnées, UTC et `_delta_log` vérifiés. Le premier essai a identifié l’encodage des signes égal dans les chemins Hadoop sous Windows, corrigé par le passage de chemins absolus natifs à Spark.
+- Action suivante après publication et fusion de la phase 4. Valider les collecteurs live et replay sur `feature/live-collector-replay`. La réception WebSocket en séance reste à vérifier.
+
 ## Phase 3 · Collecteur historique Python
 
 **Validation technique locale réussie le 19 décembre 2026** sur `feature/historical-data-collector`, créée depuis `develop` au commit de fusion `83243b9`. La phase 2 a été validée et fusionnée dans la PR #2. La réception WebSocket réelle de phase 1 reste à confirmer.
