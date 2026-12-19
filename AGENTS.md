@@ -35,6 +35,7 @@ Dans une intervention pour Hiba, développer uniquement son périmètre. Préser
 - Documenter dans le suivi de phase et dans la Pull Request les tests encore en attente, la raison de l’attente et les conditions nécessaires pour les exécuter.
 - Maintenir ensemble les modèles de `contracts/`, les schémas Spark, leurs tests et le [dictionnaire de données](docs/DATA_CONTRACTS.md). Soumettre les modifications des interfaces communes à l’équipe.
 - Utiliser `requirements-bigdata.txt` pour les contrôles Spark et Delta. Exécuter les tests unitaires avec `python -m pytest --ignore=tests/integration` et l’intégration locale avec `python -m pytest -s tests/integration`. Réserver les écritures de test à des répertoires temporaires isolés.
+- Pour la [collecte historique](docs/HISTORICAL_INGESTION.md), utiliser `--dry-run` pour dimensionner la campagne complète et attendre son autorisation explicite avant le téléchargement massif. Préserver ensemble les fichiers bruts et les checkpoints de chaque campagne.
 
 ## Git et GitHub
 
