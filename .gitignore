@@ -22,6 +22,9 @@ data/*
 # Spark
 checkpoints/
 spark-warehouse/
+artifacts/
+derby.log
+metastore_db/
 
 # Temporary files
 *.tmp

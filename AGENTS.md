@@ -32,11 +32,21 @@ Dans une intervention pour Hiba, développer uniquement son périmètre. Préser
 - Séparer la configuration, les interactions avec les services et la validation des données. Garder les horodatages de marché en UTC.
 - Exécuter les tests unitaires avec `python -m pytest`. Simuler les appels externes et utiliser des identifiants fictifs dans les tests unitaires.
 - Consigner séparément les validations d’intégration réelles et les tests simulés. Pour le WebSocket, distinguer la connexion, l’authentification, la confirmation des souscriptions et la réception réelle d’une bougie.
+- Documenter dans le suivi de phase et dans la Pull Request les tests encore en attente, la raison de l’attente et les conditions nécessaires pour les exécuter.
+- Maintenir ensemble les modèles de `contracts/`, les schémas Spark, leurs tests et le [dictionnaire de données](docs/DATA_CONTRACTS.md). Soumettre les modifications des interfaces communes à l’équipe.
+- Utiliser `requirements-bigdata.txt` pour les contrôles Spark et Delta. Exécuter les tests unitaires avec `python -m pytest --ignore=tests/integration` et l’intégration locale avec `python -m pytest -s tests/integration`. Réserver les écritures de test à des répertoires temporaires isolés.
 
-## Git et sécurité
+## Git et GitHub
 
-- Utiliser `develop` comme branche d’intégration. Inspecter le statut et les branches avant de créer ou de réutiliser une branche `feature/…`. Préserver toutes les modifications existantes.
-- Réserver les commits, les pushes et les merges à l’utilisatrice. Toute opération Git destructive est interdite.
+- Synchroniser les références avec `origin` et utiliser `origin/develop` comme base des nouvelles branches. Mettre à jour le `develop` local par avance rapide lorsque l’état du dépôt le permet.
+- Créer ou réutiliser une branche `feature/…` par fonctionnalité. Inspecter le statut et l’historique avant la synchronisation. Préserver les modifications existantes et le travail des collègues. Intégrer les mises à jour de `develop` dans la branche de fonctionnalité sans réécrire son historique publié.
+- Indexer les fichiers concernés avec `git add`, vérifier le contenu indexé et créer des commits avec des messages professionnels qui décrivent le changement.
+- Exécuter les tests applicables et pousser automatiquement la branche de fonctionnalité sur GitHub après leur réussite. Documenter les validations différées et conserver le statut partiel de la phase tant qu’un critère obligatoire reste en attente.
+- Créer une Pull Request vers `develop` lorsque l’accès GitHub le permet. Attendre l’autorisation explicite de l’utilisatrice avant toute fusion de Pull Request.
+- Les pushes directs vers `develop`, les force pushes et les opérations Git destructives sont interdits. Si une divergence ou un conflit menace le travail des collègues, préserver les deux versions et demander une décision avant de poursuivre.
+
+## Sécurité
+
 - Garder les clés locales dans `.env` ou dans l’environnement du processus. Exclure du suivi les secrets, les environnements virtuels, les caches, les données téléchargées et les checkpoints.
-- Garder `.env.example` versionnable, avec les champs secrets vides. Vérifier l’ignorance et l’absence de suivi de `.env`. Si un secret est versionné, arrêter les opérations Git concernées et signaler le fichier ou l’emplacement sans recopier sa valeur.
+- Garder `.env.example` versionnable, avec les champs secrets vides. Avant de publier, vérifier les fichiers et commits concernés et exclure `.env` et les clés API. Si un secret est versionné, arrêter les opérations Git concernées et signaler le fichier ou l’emplacement sans recopier sa valeur.
 - Limiter les diagnostics aux noms de variables, états et codes nécessaires. Écarter des logs les clés, en-têtes d’authentification et messages bruts susceptibles de les contenir.
