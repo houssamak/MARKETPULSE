@@ -6,7 +6,8 @@ from itertools import islice
 from pathlib import Path
 from uuid import uuid4
 
-from confluent_kafka import Consumer
+from confluent_kafka import Consumer, KafkaError
+from pydantic import ValidationError
 
 from config.paths import LakehousePaths
 from contracts.envelope import MarketEventEnvelope
@@ -42,8 +43,13 @@ def main() -> None:
             if message is None:
                 continue
             if message.error():
+                if message.error().code() == KafkaError.UNKNOWN_TOPIC_OR_PART:
+                    continue
                 raise RuntimeError(str(message.error()))
-            value = MarketEventEnvelope.model_validate_json(message.value())
+            try:
+                value = MarketEventEnvelope.model_validate_json(message.value())
+            except ValidationError:
+                continue
             if value.event_id not in expected:
                 continue
             assert value.acquisition_mode == "replay" and message.key() == value.kafka_key
