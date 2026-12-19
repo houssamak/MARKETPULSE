@@ -14,6 +14,7 @@ def create_spark_session(
     master: str | None = None,
     shuffle_partitions: int | None = None,
     warehouse: Path | None = None,
+    extra_packages: list[str] | None = None,
 ) -> SparkSession:
     """Start or reuse a Delta-enabled session. The caller owns its lifecycle."""
     env = settings()
@@ -34,4 +35,4 @@ def create_spark_session(
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
     )
-    return configure_spark_with_delta_pip(builder).getOrCreate()
+    return configure_spark_with_delta_pip(builder, extra_packages=extra_packages).getOrCreate()
