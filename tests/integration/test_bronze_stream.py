@@ -64,9 +64,15 @@ def test_stream_restart(tmp_path, monkeypatch) -> None:
         assert stored.where(stored.event_id.isin(seen)).where("acquisition_mode = 'replay'").count() == 5
         assert stored.where("raw_payload = '{malformed' AND provider = 'unknown'").count() >= 1
         assert stored.where("kafka_timestamp IS NULL").count() == 0
-        assert stored.select("kafka_topic", "kafka_partition", "kafka_offset").distinct().count() == count
+        position_columns = ("kafka_topic", "kafka_partition", "kafka_offset")
+        before = set(stored.select(*position_columns).collect())
+        assert len(before) == count
         consume(spark, paths, BROKERS, topic, True)
-        assert spark.read.format("delta").load(paths.bronze_stream.as_uri()).count() == count
+        restarted = spark.read.format("delta").load(paths.bronze_stream.as_uri())
+        positions = restarted.select(*position_columns).collect()
+        assert before.issubset(positions) and len(set(positions)) == len(positions)
+        if not inbox:
+            assert len(positions) == count
         assert (paths.checkpoints / "bronze-stream" / "offsets").is_dir()
     finally:
         spark.stop()
