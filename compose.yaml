@@ -1,0 +1,392 @@
+name: marketpulse
+
+services:
+  kafka:
+    image: apache/kafka:3.9.1
+    profiles: [transport]
+    ports:
+      - "127.0.0.1:29092:29092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,HOST://:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  nifi:
+    image: apache/nifi:1.28.1
+    profiles: [transport]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18444:8443"
+    environment:
+      SINGLE_USER_CREDENTIALS_USERNAME: ${NIFI_USERNAME:?Set NIFI_USERNAME in .env}
+      SINGLE_USER_CREDENTIALS_PASSWORD: ${NIFI_PASSWORD:?Set NIFI_PASSWORD in .env}
+      NIFI_WEB_PROXY_HOST: localhost:18444,127.0.0.1:18444
+      NIFI_JVM_HEAP_INIT: 512m
+      NIFI_JVM_HEAP_MAX: 1g
+    volumes:
+      - ${MARKETPULSE_DATA_PATH:-./data}/nifi/outbox:/marketpulse/outbox
+      - ${MARKETPULSE_DATA_PATH:-./data}/nifi/rejects:/marketpulse/rejects
+      - nifi_conf:/opt/nifi/nifi-current/conf
+      - nifi_flowfile:/opt/nifi/nifi-current/flowfile_repository
+      - nifi_content:/opt/nifi/nifi-current/content_repository
+      - nifi_provenance:/opt/nifi/nifi-current/provenance_repository
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS https://localhost:8443/nifi-api/access/config >/dev/null"]
+      interval: 20s
+      timeout: 10s
+      retries: 20
+      start_period: 150s
+
+  postgres:
+    image: postgres:16.6-alpine
+    profiles: [orchestration, visualization]
+    ports:
+      - "127.0.0.1:15432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      MARKETPULSE_DB_USER: ${MARKETPULSE_DB_USER:?Set MARKETPULSE_DB_USER in .env}
+      MARKETPULSE_DB_PASSWORD: ${MARKETPULSE_DB_PASSWORD:?Set MARKETPULSE_DB_PASSWORD in .env}
+      AIRFLOW_DB_USER: ${AIRFLOW_DB_USER:?Set AIRFLOW_DB_USER in .env}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in .env}
+      SUPERSET_DB_USER: ${SUPERSET_DB_USER:?Set SUPERSET_DB_USER in .env}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD:?Set SUPERSET_DB_PASSWORD in .env}
+      POSTGRES_DB: marketpulse
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  airflow-init:
+    image: marketpulse-airflow:local
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    profiles: [orchestration]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    x-airflow-environment: &airflow_environment
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${AIRFLOW_DB_USER:?Set AIRFLOW_DB_USER in .env}:${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in .env}@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?Set AIRFLOW_FERNET_KEY in .env}
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:?Set AIRFLOW_SECRET_KEY in .env}
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MP_DATA_ROOT: /mnt/marketpulse
+      MP_RAW_HISTORY: /mnt/marketpulse/raw/history
+      MP_HISTORICAL_CHECKPOINT_PATH: /mnt/marketpulse/checkpoints/historical
+      MP_BRONZE_HISTORY: /mnt/marketpulse/lakehouse/bronze/raw_history
+      MP_BRONZE_STREAM: /mnt/marketpulse/lakehouse/bronze/raw_stream
+      MP_MARKET_BARS: /mnt/marketpulse/lakehouse/silver/market_bars
+      MP_INSTRUMENTS: /mnt/marketpulse/lakehouse/silver/instruments
+      MP_QUARANTINE: /mnt/marketpulse/lakehouse/quarantine
+      MP_CHECKPOINTS: /mnt/marketpulse/checkpoints
+      MP_SPARK_WAREHOUSE: /mnt/marketpulse/spark-warehouse
+      MP_GOLD_ROOT: /mnt/marketpulse/lakehouse/gold
+      MP_SPARK_MASTER: local[2]
+      MP_SPARK_SHUFFLE_PARTITIONS: "4"
+      MP_SPARK_DRIVER_MEMORY: "2g"
+      MP_SPARK_EXECUTOR_MEMORY: "2g"
+      MP_SPARK_PYTHON: /home/airflow/marketpulse-venv/bin/python
+      PYSPARK_PYTHON: /home/airflow/marketpulse-venv/bin/python
+      PYTHONPATH: /opt/marketpulse
+    mem_limit: 768m
+    restart: "no"
+    environment:
+      <<: *airflow_environment
+      _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_WWW_USER_USERNAME:?Set AIRFLOW_WWW_USER_USERNAME in .env}
+      _AIRFLOW_WWW_USER_EMAIL: ${AIRFLOW_WWW_USER_EMAIL:?Set AIRFLOW_WWW_USER_EMAIL in .env}
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_WWW_USER_PASSWORD:?Set AIRFLOW_WWW_USER_PASSWORD in .env}
+    volumes:
+      - ./docker/airflow/init.sh:/opt/marketpulse/airflow-init.sh:ro
+    entrypoint: ["/bin/bash"]
+    command: ["/opt/marketpulse/airflow-init.sh"]
+
+  airflow-webserver:
+    image: marketpulse-airflow:local
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    profiles: [orchestration]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      mlflow:
+        condition: service_healthy
+    environment:
+      <<: *airflow_environment
+      AIRFLOW__WEBSERVER__WORKERS: "2"
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - airflow_logs:/opt/airflow/logs
+      - ./dags:/opt/airflow/dags:ro
+    command: ["webserver"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  airflow-scheduler:
+    image: marketpulse-airflow:local
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    profiles: [orchestration]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+      mlflow:
+        condition: service_healthy
+    environment:
+      <<: *airflow_environment
+      MP_POSTGRES_HOST: postgres
+      MP_POSTGRES_PORT: "5432"
+      MP_POSTGRES_DB: marketpulse
+      MP_POSTGRES_USER: ${MARKETPULSE_DB_USER:?Set MARKETPULSE_DB_USER in .env}
+      MP_POSTGRES_PASSWORD: ${MARKETPULSE_DB_PASSWORD:?Set MARKETPULSE_DB_PASSWORD in .env}
+      MP_PUBLICATION_PROVENANCE: real
+    volumes:
+      - airflow_logs:/opt/airflow/logs
+      - ./dags:/opt/airflow/dags:ro
+      - ./analytics:/opt/marketpulse/analytics:ro
+      - ./config:/opt/marketpulse/config:ro
+      - ./contracts:/opt/marketpulse/contracts:ro
+      - ./ingestion:/opt/marketpulse/ingestion:ro
+      - ./lakehouse:/opt/marketpulse/lakehouse:ro
+      - ./quality:/opt/marketpulse/quality:ro
+      - type: bind
+        source: ${MARKETPULSE_DATA_PATH:-./data}
+        target: /mnt/marketpulse
+    command: ["scheduler"]
+    mem_limit: 4g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8974/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.2
+    profiles: [analytics, orchestration]
+    ports:
+      - "127.0.0.1:15000:5000"
+    environment:
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --workers
+      - "1"
+      - --allowed-hosts
+      - localhost,localhost:15000,127.0.0.1,127.0.0.1:15000,mlflow,mlflow:5000
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --default-artifact-root
+      - file:///mlflow/artifacts
+    volumes:
+      - mlflow_data:/mlflow
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=5)"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 45s
+
+  spark:
+    image: marketpulse-spark:local
+    profiles: [analytics]
+    build:
+      context: .
+      dockerfile: docker/spark/Dockerfile
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    working_dir: /opt/marketpulse
+    environment:
+      MP_DATA_ROOT: /mnt/marketpulse
+      MP_LAKEHOUSE_ROOT: /mnt/marketpulse/lakehouse
+      MP_MARKET_BARS: /mnt/marketpulse/lakehouse/silver/market_bars
+      MP_GOLD_ROOT: /mnt/marketpulse/lakehouse/gold
+      MP_SPARK_WAREHOUSE: /mnt/marketpulse/spark-warehouse
+      MP_SPARK_APP_NAME: MarketPulse
+      MP_SPARK_MASTER: local[2]
+      MP_SPARK_SHUFFLE_PARTITIONS: "4"
+      PYSPARK_PYTHON: python
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      HOME: /home/spark
+    volumes:
+      - spark_ivy:/home/spark/.ivy2
+      - ./analytics:/opt/marketpulse/analytics:ro
+      - ./config:/opt/marketpulse/config:ro
+      - ./contracts:/opt/marketpulse/contracts:ro
+      - ./lakehouse:/opt/marketpulse/lakehouse:ro
+      - ./quality:/opt/marketpulse/quality:ro
+      - type: bind
+        source: ${MARKETPULSE_DATA_PATH:-./data}
+        target: /mnt/marketpulse
+        read_only: true
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${MARKETPULSE_DATA_PATH:-./data}/lakehouse/gold
+        target: /mnt/marketpulse/lakehouse/gold
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${MARKETPULSE_DATA_PATH:-./data}/spark-warehouse
+        target: /mnt/marketpulse/spark-warehouse
+        bind:
+          create_host_path: true
+    ports:
+      - "127.0.0.1:14040:4040"
+    command: ["sleep", "infinity"]
+    mem_limit: 3g
+
+  superset-init:
+    image: marketpulse-superset:local
+    build:
+      context: ./docker/superset
+    profiles: [visualization]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    x-superset-environment: &superset_environment
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?Set SUPERSET_SECRET_KEY in .env}
+      SQLALCHEMY_DATABASE_URI: postgresql+psycopg2://${SUPERSET_DB_USER:?Set SUPERSET_DB_USER in .env}:${SUPERSET_DB_PASSWORD:?Set SUPERSET_DB_PASSWORD in .env}@postgres:5432/superset
+    environment:
+      <<: *superset_environment
+      SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:?Set SUPERSET_ADMIN_USERNAME in .env}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:?Set SUPERSET_ADMIN_EMAIL in .env}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Set SUPERSET_ADMIN_PASSWORD in .env}
+    volumes:
+      - superset_home:/app/superset_home
+      - ./docker/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+      - ./docker/superset/init.sh:/opt/marketpulse/superset-init.sh:ro
+      - ./docker/superset/provision_marketpulse.py:/opt/marketpulse/provision_marketpulse.py:ro
+    command: ["/bin/sh", "/opt/marketpulse/superset-init.sh"]
+    mem_limit: 768m
+    restart: "no"
+
+  superset:
+    image: marketpulse-superset:local
+    build:
+      context: ./docker/superset
+    profiles: [visualization]
+    depends_on:
+      superset-init:
+        condition: service_completed_successfully
+    environment: *superset_environment
+    ports:
+      - "127.0.0.1:18088:8088"
+    volumes:
+      - superset_home:/app/superset_home
+      - ./docker/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+    command: ["gunicorn", "--bind", "0.0.0.0:8088", "--workers", "2", "--worker-class", "gthread", "--threads", "4", "--timeout", "60", "superset.app:create_app()"]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8088/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 8
+      start_period: 90s
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:19090:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/healthy"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  grafana:
+    image: grafana/grafana:11.5.1
+    profiles: [observability]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:13000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_HTTP_ADDR: 0.0.0.0
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  airflow_logs:
+  grafana_data:
+  kafka_data:
+  mlflow_data:
+  nifi_conf:
+  nifi_content:
+  nifi_flowfile:
+  nifi_provenance:
+  postgres_data:
+  prometheus_data:
+  superset_home:
+  spark_ivy:

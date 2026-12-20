@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.git
+.venv
+venv
+data
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.idea
+.vscode
+*.py[cod]

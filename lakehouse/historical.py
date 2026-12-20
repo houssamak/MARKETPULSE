@@ -26,7 +26,8 @@ def completed_files(root: Path, checkpoints: Path) -> list[str]:
         record = json.loads(manifest.read_bytes())
         if record["status"] != "COMPLETED":
             continue
-        path = (root / record["path"]).resolve()
+        manifest_path = record["path"].replace("\\", "/")
+        path = (root / manifest_path).resolve()
         if not path.is_relative_to(root.resolve()) or not intact(path, record):
             raise ValueError(f"Lot historique invalide {key}")
         if record["rows"]:
