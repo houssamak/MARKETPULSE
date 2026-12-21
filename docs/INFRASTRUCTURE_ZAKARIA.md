@@ -95,6 +95,19 @@ L'initialisation est idempotente. Elle peut etre relancee par
 confirme une requete `SELECT 1`, deux jeux de donnees, un tableau de bord et
 zero ligne en attente des publications reelles.
 
+### Demonstration synthetique separee
+
+Les sorties analytiques synthetiques sont conservees hors des tables reelles.
+La demonstration officielle a valide 3 scenarios avec 100 lignes Gold
+quotidiennes, deux predictions AAA/BBB et un modele marque
+`provenance=synthetic` dans MLflow. Elle est publiee uniquement dans
+`marketpulse_demo.daily_summary` et
+`marketpulse_demo.volatility_predictions`; le role Superset recoit seulement
+un droit de lecture sur ce schema. Les tables reelles
+`marketpulse.daily_summary` et `marketpulse.volatility_predictions` restent
+reservées aux donnees IEX reelles. Superset fournit aussi un tableau de bord
+dedie `MarketPulse demo synthetique`.
+
 Pour verifier les tables et les services depuis PowerShell:
 
 ```powershell
