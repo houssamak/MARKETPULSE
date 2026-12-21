@@ -5,6 +5,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 import great_expectations as gx
 from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession, functions as F
+from pyspark import StorageLevel
 
 from config.paths import LakehousePaths
 from config.spark import create_spark_session
@@ -55,7 +56,7 @@ def run(spark: SparkSession, paths: LakehousePaths) -> dict:
     evaluated = candidates(read_bronze(spark, paths)).withColumn(
         "errors", F.from_json(F.get_json_object("assessment", "$.errors"),
                               "array<struct<code:string,message:string>>")
-    ).cache()
+    ).persist(StorageLevel.DISK_ONLY)
     try:
         invalid = evaluated.where("bar IS NULL")
         valid = evaluated.where("bar IS NOT NULL").select("bar.*")

@@ -40,3 +40,14 @@ with app.app_context():
         exec(compile(script.read(), "/opt/marketpulse/provision_marketpulse.py", "exec"), namespace)
     namespace["provision"]()
 PY
+
+python - <<'PY'
+from superset.app import create_app
+
+app = create_app()
+with app.app_context():
+    namespace = {}
+    with open("/opt/marketpulse/provision_marketpulse_demo.py", "r", encoding="utf-8") as script:
+        exec(compile(script.read(), "/opt/marketpulse/provision_marketpulse_demo.py", "exec"), namespace)
+    namespace["provision"]()
+PY

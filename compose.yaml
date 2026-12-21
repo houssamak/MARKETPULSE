@@ -117,8 +117,8 @@ services:
       MP_GOLD_ROOT: /mnt/marketpulse/lakehouse/gold
       MP_SPARK_MASTER: local[2]
       MP_SPARK_SHUFFLE_PARTITIONS: "4"
-      MP_SPARK_DRIVER_MEMORY: "2g"
-      MP_SPARK_EXECUTOR_MEMORY: "2g"
+      MP_SPARK_DRIVER_MEMORY: "4g"
+      MP_SPARK_EXECUTOR_MEMORY: "4g"
       MP_SPARK_PYTHON: /home/airflow/marketpulse-venv/bin/python
       PYSPARK_PYTHON: /home/airflow/marketpulse-venv/bin/python
       PYTHONPATH: /opt/marketpulse
@@ -194,7 +194,7 @@ services:
         source: ${MARKETPULSE_DATA_PATH:-./data}
         target: /mnt/marketpulse
     command: ["scheduler"]
-    mem_limit: 4g
+    mem_limit: 8g
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8974/health', timeout=5)"]
       interval: 30s
@@ -306,6 +306,7 @@ services:
       - ./docker/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
       - ./docker/superset/init.sh:/opt/marketpulse/superset-init.sh:ro
       - ./docker/superset/provision_marketpulse.py:/opt/marketpulse/provision_marketpulse.py:ro
+      - ./docker/superset/provision_marketpulse_demo.py:/opt/marketpulse/provision_marketpulse_demo.py:ro
     command: ["/bin/sh", "/opt/marketpulse/superset-init.sh"]
     mem_limit: 768m
     restart: "no"
