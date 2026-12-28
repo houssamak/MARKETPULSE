@@ -1,0 +1,103 @@
+{
+  "audit_date": "2026-12-28",
+  "source_commit": "f6f5392",
+  "source_branch": "feature/orchestration-viz-governance",
+  "method": "Inspection du dépôt et des services locaux ; opérations métier en lecture seule",
+  "reference_document": "E:/Ecosystem BigData/Voici le plan du projet boursier pour Hiba.pdf",
+  "compose_validation": "passed",
+  "containers": {
+    "running": 8,
+    "healthy_with_declared_healthcheck": 7,
+    "running_without_healthcheck": ["spark"],
+    "transport_running": false
+  },
+  "airflow": {
+    "dag_id": "marketpulse_daily_pipeline",
+    "paused": false,
+    "import_errors": 0,
+    "latest_run_id": "manual__2026-12-28T18:38:31+00:00",
+    "latest_run_status": "success",
+    "successful_tasks": [
+      "check_streaming_availability", "ingest_completed_history",
+      "validate_and_publish_silver", "inspect_silver", "refresh_gold",
+      "choose_retraining_cadence", "train_real", "predict", "publish_gold_to_postgres"
+    ],
+    "skipped_tasks": ["skip_retraining"],
+    "older_runs_consulted": [
+      {"run_id": "scheduled__2026-12-25T07:00:00+00:00", "status": "failed"},
+      {"run_id": "real-data-e2e-001", "status": "failed"}
+    ]
+  },
+  "postgresql": {
+    "daily_rows": 25000,
+    "symbols": 50,
+    "first_session": "2024-12-19",
+    "last_session": "2026-12-18",
+    "prediction_rows": 50,
+    "prediction_observation_date": "2026-12-18",
+    "prediction_target_date": "2026-12-21",
+    "declared_provider": "alpaca",
+    "declared_feed": "iex",
+    "declared_acquisition_mode": "historical",
+    "declared_origin": "real",
+    "queries_read_only": true,
+    "raw_market_data_independently_authenticated": false
+  },
+  "mlflow": {
+    "experiment": "MarketPulse-Volatility",
+    "run_id": "38baf77ff12c40eabbb12602cd6f662f",
+    "status": "FINISHED",
+    "provenance_parameter": "real",
+    "train_rows": 14700,
+    "validation_rows": 4950,
+    "test_rows": 4950,
+    "test_rf_mae": 0.0027204149234455067,
+    "test_rf_rmse": 0.004116398092441592,
+    "test_baseline_mae": 0.002955600292212134,
+    "test_baseline_rmse": 0.004436019928650645,
+    "artifact_files_at_run_root": 0,
+    "model_exists_in_gold": true,
+    "gold_metadata_and_postgres_model_id_match": true
+  },
+  "superset": {
+    "datasets": 4,
+    "dashboards": [
+      {"title": "MarketPulse demo synthetique", "charts": 2},
+      {"title": "MarketPulse - Suivi du marché", "charts": 8},
+      {"title": "MarketPulse - suivi du marche", "charts": 2}
+    ],
+    "admin_accounts": 1,
+    "gamma_accounts": 0,
+    "alpha_accounts": 0,
+    "public_accounts": 0,
+    "browser_render_verified": false,
+    "enriched_dashboard_export_found": false
+  },
+  "prometheus": {"active_targets": 1, "jobs": ["prometheus"], "health": "up"},
+  "grafana": {"health": "ok", "datasources": ["Prometheus"], "saved_dashboards": 0},
+  "hive_catalog_configuration_found": false,
+  "security": {
+    "dotenv_tracked": false,
+    "dotenv_ignored": true,
+    "targeted_tracked_secret_assignment_candidates": 0,
+    "full_git_history_secret_scan": false
+  },
+  "unit_tests": {
+    "result": "passed",
+    "passed": 134,
+    "failed": 0,
+    "duration_seconds": 76.42,
+    "environment": "marketpulse-airflow:local /home/airflow/marketpulse-venv/bin/python",
+    "command": "python -m pytest --ignore=tests/integration -p no:cacheprovider --basetemp=/tmp/marketpulse-audit-tests -q",
+    "network": "none",
+    "repository_mount": "read-only",
+    "temporary_outputs": "isolated disposable container"
+  },
+  "deferred_validations": [
+    {"check": "PostgreSQL integration tests", "reason": "Tests remplacent des instantanés avant rollback ; ne pas les exécuter sur les tables actives", "requirement": "Base de test isolée avec rôles applicatif et lecteur"},
+    {"check": "Clean deployment and restore", "reason": "Préserver les services et volumes actifs", "requirement": "Environnement isolé et scénario de restauration"},
+    {"check": "Streaming end-to-end", "reason": "Transport non actif, pas de Bronze streaming présent", "requirement": "Services de Hiba et données de test autorisées"},
+    {"check": "Superset visual rendering", "reason": "Audit des métadonnées uniquement", "requirement": "Revue navigateur et export du dashboard enrichi"},
+    {"check": "Current provider licensing", "reason": "Aucun audit juridique ou recherche des conditions en ligne dans ce travail", "requirement": "Conditions applicables au compte fournisseur et décision documentée"}
+  ]
+}

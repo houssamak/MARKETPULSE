@@ -1,0 +1,741 @@
+{
+  "uid": "marketpulse-pipeline",
+  "title": "MarketPulse - Pipeline et fraîcheur",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "15s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "tags": [
+    "marketpulse",
+    "zakaria"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Disponibilité des sources",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_exporter_collection_success",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 2,
+      "title": "Âge des données de marché",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_data_age_seconds",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 3,
+      "title": "Écart marché / publication",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_publication_gap_seconds",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 4,
+      "title": "Lignes publiées",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_published_rows",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 5,
+      "title": "Exécutions Airflow par état",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_airflow_runs",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 6,
+      "title": "Tâches Airflow par état",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_airflow_tasks",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 7,
+      "title": "Durée moyenne des tâches (7 jours)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_airflow_task_duration_seconds",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 8,
+      "title": "Rejets qualité - instantané / dernier run",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_quality_rejected_records",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 9,
+      "title": "Rejets par motif",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_quality_rejections_by_reason",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 10,
+      "title": "Débit des événements Spark",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_stream_input_rows_per_second",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 11,
+      "title": "Durée des micro-batchs",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_stream_batch_duration_seconds",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 12,
+      "title": "Retard Kafka du consommateur Spark",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_kafka_spark_lag",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 13,
+      "title": "Âge de la dernière progression streaming",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - marketpulse_stream_observed_timestamp_seconds",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 14,
+      "title": "Âge du relevé qualité",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - marketpulse_quality_observed_timestamp_seconds",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    },
+    {
+      "id": 15,
+      "title": "Sources qualité / streaming / Kafka",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "marketpulse-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "marketpulse_source_up",
+          "legendFormat": "{{state}}{{task}}{{table}}{{source}}{{reason}}{{topic}} {{partition}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Non observé",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Les métriques absentes restent indisponibles. Kafka et Spark exigent un transport et une progression actifs."
+    }
+  ],
+  "annotations": {
+    "list": []
+  }
+}

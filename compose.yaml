@@ -61,7 +61,7 @@ services:
 
   postgres:
     image: postgres:16.6-alpine
-    profiles: [orchestration, visualization]
+    profiles: [orchestration, visualization, observability]
     ports:
       - "127.0.0.1:15432:5432"
     environment:
@@ -120,6 +120,10 @@ services:
       MP_SPARK_DRIVER_MEMORY: "4g"
       MP_SPARK_EXECUTOR_MEMORY: "4g"
       MP_SPARK_PYTHON: /home/airflow/marketpulse-venv/bin/python
+      MP_HIVE_METASTORE_URI: thrift://hive-metastore:9083
+      MP_QUALITY_METRICS_PATH: /mnt/marketpulse/monitoring/quality.json
+      MP_FRESHNESS_MAX_AGE_HOURS: ${MP_FRESHNESS_MAX_AGE_HOURS:-96}
+      MP_FRESHNESS_STRICT: ${MP_FRESHNESS_STRICT:-false}
       PYSPARK_PYTHON: /home/airflow/marketpulse-venv/bin/python
       PYTHONPATH: /opt/marketpulse
     mem_limit: 768m
@@ -173,6 +177,8 @@ services:
         condition: service_completed_successfully
       mlflow:
         condition: service_healthy
+      hive-metastore:
+        condition: service_healthy
     environment:
       <<: *airflow_environment
       MP_POSTGRES_HOST: postgres
@@ -190,6 +196,8 @@ services:
       - ./ingestion:/opt/marketpulse/ingestion:ro
       - ./lakehouse:/opt/marketpulse/lakehouse:ro
       - ./quality:/opt/marketpulse/quality:ro
+      - ./monitoring:/opt/marketpulse/monitoring:ro
+      - ./scripts:/opt/marketpulse/scripts:ro
       - type: bind
         source: ${MARKETPULSE_DATA_PATH:-./data}
         target: /mnt/marketpulse
@@ -243,6 +251,8 @@ services:
     depends_on:
       mlflow:
         condition: service_healthy
+      hive-metastore:
+        condition: service_healthy
     working_dir: /opt/marketpulse
     environment:
       MP_DATA_ROOT: /mnt/marketpulse
@@ -255,6 +265,8 @@ services:
       MP_SPARK_SHUFFLE_PARTITIONS: "4"
       MP_SPARK_DRIVER_MEMORY: "4g"
       MP_SPARK_EXECUTOR_MEMORY: "4g"
+      MP_HIVE_METASTORE_URI: thrift://hive-metastore:9083
+      MP_STREAM_METRICS_PATH: /mnt/marketpulse/monitoring/stream.json
       PYSPARK_PYTHON: python
       MLFLOW_TRACKING_URI: http://mlflow:5000
       HOME: /home/spark
@@ -266,6 +278,8 @@ services:
       - ./ingestion:/opt/marketpulse/ingestion:ro
       - ./lakehouse:/opt/marketpulse/lakehouse:ro
       - ./quality:/opt/marketpulse/quality:ro
+      - ./monitoring:/opt/marketpulse/monitoring:ro
+      - ./scripts:/opt/marketpulse/scripts:ro
       - type: bind
         source: ${MARKETPULSE_DATA_PATH:-./data}
         target: /mnt/marketpulse
@@ -282,6 +296,7 @@ services:
         target: /mnt/marketpulse/spark-warehouse
         bind:
           create_host_path: true
+      - ${MARKETPULSE_DATA_PATH:-./data}/monitoring:/mnt/marketpulse/monitoring
     ports:
       - "127.0.0.1:14040:4040"
     command: ["sleep", "infinity"]
@@ -304,12 +319,17 @@ services:
       SUPERSET_ADMIN_USERNAME: ${SUPERSET_ADMIN_USERNAME:?Set SUPERSET_ADMIN_USERNAME in .env}
       SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:?Set SUPERSET_ADMIN_EMAIL in .env}
       SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?Set SUPERSET_ADMIN_PASSWORD in .env}
+      SUPERSET_READER_USERNAME: ${SUPERSET_READER_USERNAME:-marketpulse_reader}
+      SUPERSET_READER_EMAIL: ${SUPERSET_READER_EMAIL:-reader@example.invalid}
+      SUPERSET_READER_PASSWORD: ${SUPERSET_READER_PASSWORD:?Set SUPERSET_READER_PASSWORD in .env}
     volumes:
       - superset_home:/app/superset_home
       - ./docker/superset/superset_config.py:/app/pythonpath/superset_config.py:ro
       - ./docker/superset/init.sh:/opt/marketpulse/superset-init.sh:ro
       - ./docker/superset/provision_marketpulse.py:/opt/marketpulse/provision_marketpulse.py:ro
       - ./docker/superset/provision_marketpulse_demo.py:/opt/marketpulse/provision_marketpulse_demo.py:ro
+      - ./docker/superset/provision_marketpulse_enriched.py:/opt/marketpulse/provision_marketpulse_enriched.py:ro
+      - ./scripts:/opt/marketpulse/scripts:ro
     command: ["/bin/sh", "/opt/marketpulse/superset-init.sh"]
     mem_limit: 768m
     restart: "no"
@@ -381,6 +401,57 @@ services:
       retries: 5
       start_period: 30s
 
+  hive-metastore:
+    image: marketpulse-spark:local
+    build:
+      context: .
+      dockerfile: docker/spark/Dockerfile
+    profiles: [catalog, analytics, orchestration]
+    working_dir: /var/lib/hive
+    command: ["python", "/opt/marketpulse/metastore.py"]
+    volumes:
+      - hive_metadata:/var/lib/hive
+      - ./docker/hive/metastore.py:/opt/marketpulse/metastore.py:ro
+      - ${MARKETPULSE_DATA_PATH:-./data}/spark-warehouse:/mnt/marketpulse/spark-warehouse
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('localhost', 9083), 3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  pipeline-exporter:
+    image: marketpulse-airflow:local
+    build:
+      context: .
+      dockerfile: docker/airflow/Dockerfile
+    profiles: [observability]
+    entrypoint: ["/home/airflow/marketpulse-venv/bin/python"]
+    command: ["-m", "monitoring.exporter"]
+    working_dir: /opt/marketpulse
+    environment:
+      PYTHONPATH: /opt/marketpulse
+      MP_POSTGRES_HOST: postgres
+      MP_POSTGRES_USER: ${MARKETPULSE_DB_USER:?Set MARKETPULSE_DB_USER in .env}
+      MP_POSTGRES_PASSWORD: ${MARKETPULSE_DB_PASSWORD:?Set MARKETPULSE_DB_PASSWORD in .env}
+      MP_AIRFLOW_DB_USER: ${AIRFLOW_DB_USER:?Set AIRFLOW_DB_USER in .env}
+      MP_AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in .env}
+      MP_METRICS_KAFKA_BROKERS: ${MP_METRICS_KAFKA_BROKERS:-}
+      MP_KAFKA_TOPIC: ${MP_KAFKA_TOPIC:-marketpulse.bars.v1}
+    volumes:
+      - ./monitoring:/opt/marketpulse/monitoring:ro
+      - ${MARKETPULSE_DATA_PATH:-./data}/monitoring:/mnt/marketpulse/monitoring:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "/home/airflow/marketpulse-venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9108/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
 volumes:
   airflow_logs:
   grafana_data:
@@ -394,3 +465,4 @@ volumes:
   prometheus_data:
   superset_home:
   spark_ivy:
+  hive_metadata:

@@ -1,5 +1,10 @@
 # MarketPulse
 
+La configuration actuelle et les nouvelles intégrations de Zakaria sont décrites dans
+[le guide d'infrastructure](docs/INFRASTRUCTURE_ZAKARIA.md),
+[le catalogue de gouvernance](docs/GOVERNANCE_CATALOG.md) et
+[le journal de validation](docs/ZAKARIA_IMPLEMENTATION_VALIDATION.md).
+
 ## Infrastructure locale (Zakaria)
 
 La configuration Docker Compose et les profils de services sont decrits dans
