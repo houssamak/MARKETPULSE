@@ -253,6 +253,8 @@ services:
       MP_SPARK_APP_NAME: MarketPulse
       MP_SPARK_MASTER: local[2]
       MP_SPARK_SHUFFLE_PARTITIONS: "4"
+      MP_SPARK_DRIVER_MEMORY: "4g"
+      MP_SPARK_EXECUTOR_MEMORY: "4g"
       PYSPARK_PYTHON: python
       MLFLOW_TRACKING_URI: http://mlflow:5000
       HOME: /home/spark
@@ -261,6 +263,7 @@ services:
       - ./analytics:/opt/marketpulse/analytics:ro
       - ./config:/opt/marketpulse/config:ro
       - ./contracts:/opt/marketpulse/contracts:ro
+      - ./ingestion:/opt/marketpulse/ingestion:ro
       - ./lakehouse:/opt/marketpulse/lakehouse:ro
       - ./quality:/opt/marketpulse/quality:ro
       - type: bind
@@ -282,7 +285,7 @@ services:
     ports:
       - "127.0.0.1:14040:4040"
     command: ["sleep", "infinity"]
-    mem_limit: 3g
+    mem_limit: 6g
 
   superset-init:
     image: marketpulse-superset:local

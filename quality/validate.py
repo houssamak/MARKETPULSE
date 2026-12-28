@@ -4,8 +4,8 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 import great_expectations as gx
 from delta.tables import DeltaTable
-from pyspark.sql import DataFrame, SparkSession, functions as F
 from pyspark import StorageLevel
+from pyspark.sql import DataFrame, SparkSession, functions as F
 
 from config.paths import LakehousePaths
 from config.spark import create_spark_session
@@ -74,13 +74,14 @@ def run(spark: SparkSession, paths: LakehousePaths) -> dict:
             "bar.open NOT BETWEEN bar.low AND bar.high",
             "bar.close NOT BETWEEN bar.low AND bar.high",
         ]
-        expectation = gx_result(evaluated.select("event_id", "bar"), "bronze", " OR ".join(invalid_rules))
+        bad_rows = evaluated.select("event_id", "bar").where(" OR ".join(invalid_rules))
+        expectation = gx_result(bad_rows, "bronze", "1 = 1")
         rejected = invalid.count()
         if expectation.success != (rejected == 0):
             raise RuntimeError("Désaccord entre Great Expectations et le routage des rejets")
         silver = unique_bars(valid)
-        duplicate_keys = silver.groupBy(*KEY).count()
-        uniqueness = gx_result(duplicate_keys, "silver_keys", "count > 1")
+        duplicate_keys = silver.groupBy(*KEY).count().where("count > 1")
+        uniqueness = gx_result(duplicate_keys, "silver_keys", "1 = 1")
         if not uniqueness.success:
             raise RuntimeError("Clé métier Silver non unique")
         target = paths.quarantine.as_uri()
