@@ -1,191 +1,116 @@
-# Infrastructure locale de Zakaria
+# Infrastructure et exploitation - Zakaria
 
-## Profils Compose
+Ce guide décrit les intégrations réalisées après l'audit initial du 28 décembre 2026. La chaîne historique reste celle de Hiba et Houssam ; les ajouts portent sur l'exploitation, le catalogue et la restitution. Le rapport d'audit conserve sa valeur de photographie initiale.
 
-Le fichier `compose.yaml` epingle Kafka 3.9.1 et NiFi 1.28.1, les versions du
-Compose d'integration de Hiba. Il separe les services pour limiter la memoire
-et l'espace disque occupes pendant le developpement. Le plan de controle
-Kafka/NiFi utilise `transport`; les services Spark/MLflow utilisent `analytics`;
-Airflow/PostgreSQL utilisent `orchestration`; Superset/PostgreSQL utilisent
-`visualization`; Prometheus/Grafana utilisent `observability`.
+## Configuration et services
 
-Les services ne sont pas exposes au reseau local au-dela de `127.0.0.1`.
-Les ports Kafka 29092 et NiFi 18444 ne chevauchent pas ceux du Compose de test
-de Hiba (19092 et 18443). Les services internes utilisent les noms DNS Compose,
-notamment `kafka:9092` et `postgres:5432`.
-
-| Profil | Services | Adresse locale |
-| --- | --- | --- |
-| `transport` | Kafka, NiFi | Kafka `localhost:29092`, NiFi `https://localhost:18444/nifi` |
-| `analytics` | MLflow, Spark | MLflow `http://localhost:15000` |
-| `orchestration` | PostgreSQL, initialisation, Airflow webserver et scheduler, MLflow | Airflow `http://localhost:18080`, PostgreSQL `localhost:15432`, MLflow `http://localhost:15000` |
-| `visualization` | PostgreSQL, initialisation, Superset | Superset `http://localhost:18088` |
-| `observability` | Prometheus, Grafana | Prometheus `http://localhost:19090`, Grafana `http://localhost:13000` |
-
-Creer `.env` a partir de `.env.example`, puis generer des mots de passe locaux
-uniques et une cle Fernet Airflow. Le compte Superset/Grafana/Airflow est
-configurable dans ce fichier; aucun mot de passe n'est versionne. L'exemple
-utilise une adresse `.invalid` pour ne pas designer une personne reelle.
-NiFi demarre avec son authentification mono-utilisateur et un certificat TLS
-auto-signe, adaptes uniquement a une demonstration locale.
-
-## MLflow et publication PostgreSQL
-
-MLflow utilise le volume persistant `mlflow_data`, SQLite comme backend store
-local et `file:///mlflow/artifacts` pour les artefacts. Un seul worker et la
-desactivation des jobs serveur non utilises par les clients tracking limitent
-la memoire; l'entrainement reste execute par Spark. L'interface est exposee
-uniquement sur `http://localhost:15000`; les traitements Airflow communiquent avec
-`http://mlflow:5000`.
-
-La base PostgreSQL `marketpulse` utilise un role applicatif distinct
-`MARKETPULSE_DB_USER`, dont le secret local est `MARKETPULSE_DB_PASSWORD`.
-L'initialisation cree le schema `marketpulse` et ses tables:
-
-| Table | Cle d'idempotence | Publication |
-| --- | --- | --- |
-| `marketpulse.daily_summary` | `(symbol, session)` | Apres le rafraichissement Gold; instantane complet, corrections et suppressions sont synchronisees dans une transaction. |
-| `marketpulse.volatility_predictions` | `(symbol, observation_date, target_date)` | Apres la prediction; l'instantane remplace les previsions precedentes. Sans modele reel, la table est videe pour ne pas afficher une prevision obsolete. |
-
-Les lignes quotidiennes conservent les fournisseurs, flux et modes
-d'acquisition distincts relus dans Silver. La publication porte explicitement
-`data_origin = real`; les predictions ne sont publiees que si `model.json`
-indique `provenance = real`. Le programme refuse toute racine autre que
-`<MP_DATA_ROOT>/lakehouse/silver/market_bars` et
-`<MP_DATA_ROOT>/lakehouse/gold`. La demonstration de Houssam conserve ses
-fichiers dans `data/demo-<id>/test_pipeline0`, en dehors de ces racines
-canoniques; elle ne peut donc pas alimenter ces tables par erreur.
-
-Superset recoit un droit de lecture sur ces deux tables, sans droit de
-modification. Une relecture identique remplace les memes cles au lieu
-d'additionner les volumes. Une execution reelle exige un Silver et un Gold
-reels; les tests locaux ne doivent jamais reutiliser les racines demo.
-
-## Validation effectuee
-
-Le role applicatif a ete cree sur la base PostgreSQL existante et les deux
-tables sont accessibles. Les tests d'integration ont publie deux fois une
-ligne de fixture: le volume et le nombre de lignes sont restes identiques; la
-transaction a ensuite ete annulee. Le role Superset a passe une lecture et un
-essai d'ecriture refuse.
-
-Un run de controle MLflow, marque `infrastructure_smoke_test` et sans
-provenance de donnees, a conserve ses parametres et sa metrique apres un
-redemarrage du serveur. Ce controle ne constitue pas un run d'entrainement.
-L'entrainement MLlib et la publication de lignes Gold reelles restent en
-attente: aucun Silver ou Gold local n'est disponible. Le run Airflow de
-validation s'est termine avec succes; la collecte Alpaca, les transformations
-et la publication ont ete ignorees explicitement faute de donnees.
-
-## Superset
-
-Le profil `visualization` fournit une base PostgreSQL pour les metadonnees
-Superset, une connexion nommee `MarketPulse PostgreSQL` vers la base
-`marketpulse`, deux jeux de donnees pour les tableaux publies et un tableau
-de bord minimal.
-
-Le tableau `daily_summary` expose les cours, volumes, minutes observees,
-volatilite calculee, provenance et date de publication. Le tableau
-`volatility_predictions` expose les previsions, leur observation, leur date
-cible, le modele et la provenance. La dimension secteur reste volontairement
-absente, car aucun referentiel sectoriel fiable n'est disponible.
-
-L'initialisation est idempotente. Elle peut etre relancee par
-`docker compose --profile visualization up -d --build`. La verification a
-confirme une requete `SELECT 1`, deux jeux de donnees, un tableau de bord et
-zero ligne en attente des publications reelles.
-
-### Demonstration synthetique separee
-
-Les sorties analytiques synthetiques sont conservees hors des tables reelles.
-La demonstration officielle a valide 3 scenarios avec 100 lignes Gold
-quotidiennes, deux predictions AAA/BBB et un modele marque
-`provenance=synthetic` dans MLflow. Elle est publiee uniquement dans
-`marketpulse_demo.daily_summary` et
-`marketpulse_demo.volatility_predictions`; le role Superset recoit seulement
-un droit de lecture sur ce schema. Les tables reelles
-`marketpulse.daily_summary` et `marketpulse.volatility_predictions` restent
-reservées aux donnees IEX reelles. Superset fournit aussi un tableau de bord
-dedie `MarketPulse demo synthetique`.
-
-Pour verifier les tables et les services depuis PowerShell:
+Créer `.env` depuis `.env.example` uniquement s'il n'existe pas, puis renseigner les secrets. **Ne pas écraser un `.env` existant.** Le lecteur dispose d'un mot de passe distinct, `SUPERSET_READER_PASSWORD`, sans valeur par défaut. `.gitattributes` conserve les scripts Linux en LF, y compris sous Windows.
 
 ```powershell
-docker compose --profile orchestration up -d --build
-docker compose --profile orchestration ps
-docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d marketpulse -c "\dt marketpulse.*"'
-```
-
-## Stockage et droits d'ecriture
-
-Les volumes nommes persistent l'etat de Kafka, NiFi, PostgreSQL, Airflow,
-MLflow, Superset, Prometheus et Grafana. `MARKETPULSE_DATA_PATH` pointe vers
-les donnees locales (par defaut `./data`). Le service Spark monte ce repertoire
-en lecture seule, puis remonte `lakehouse/gold` et `spark-warehouse` en
-lecture-ecriture. Silver reste ainsi en lecture seule pour les commandes
-analytiques; Gold reste persistant et modifiable. La campagne et les tables
-Delta ne sont jamais copiees dans l'image.
-
-Le conteneur Spark embarque Python 3.11, PySpark 4.0.5 et Delta 4.0.1 selon
-les dependances verrouillees du depot. Son JRE 17 est une version prise en
-charge par Spark 4; les validations locales documentees ont utilise Temurin 21.
-La premiere creation de session Spark peut telecharger les JAR Delta depuis
-Maven. L'acces Maven doit donc etre disponible au premier lancement.
-
-## Ressources et limites de cette machine
-
-Au moment de la preparation, Windows signale 31.23 GiB de RAM totale et
-13.22 GiB libres; le moteur Docker annonce 16.36 GB de memoire et 16 CPU.
-Le disque C: ne dispose que de 4.2 GiB libres, tandis que E: dispose de
-77.7 GiB. Le disque Docker Desktop se trouve sous
-`%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx` (12.6 GiB actuellement);
-la racine Linux est `/var/lib/docker`. Les images deja presentes occupent
-4.17 GB, le cache de build 3.43 GB et les volumes 2.83 GB. Aucun nettoyage
-automatique n'est effectue.
-
-Prevoir au moins 12 GiB de memoire Docker pour faire tourner simultanement les
-services, et 16 GiB recommandes avec Spark et NiFi. Les limites Compose
-representent environ 11 GiB au maximum lorsque tous les profils sont actifs;
-les profils `transport`, `analytics`, `orchestration`, `visualization` et
-`observability` permettent de les lancer par groupes. Prevoir environ 15 GiB
-d'espace Docker libre pour les images, couches et volumes initiaux, davantage
-pour les journaux et donnees Delta. L'espace libre observe sur C: est
-insuffisant pour installer toute la pile dans le disque Docker actuel; seuls
-les profils dont les images sont deja presentes peuvent etre demarres sans
-augmenter cet espace. Ces valeurs sont des budgets de demarrage, pas une mesure
-du volume exact necessaire a la campagne de 8.2 millions de bougies.
-
-## Commandes PowerShell
-
-Depuis la racine du depot:
-
-```powershell
-Copy-Item .env.example .env
-notepad .env
 docker compose config --quiet
-docker compose --profile observability up -d
-docker compose --profile observability ps
-docker compose --profile observability logs --tail 100
-docker compose --profile observability down
+docker compose --profile catalog up -d --build hive-metastore
+docker compose --profile orchestration up -d --build
+docker compose --profile analytics up -d --build
+docker compose --profile visualization up -d --build
+docker compose --profile observability up -d --build
+docker compose ps
 ```
 
-Selectionner les autres groupes en substituant le profil:
+| Service | Profil | Adresse depuis Windows |
+| --- | --- | --- |
+| Kafka / NiFi | transport | `localhost:29092` / `https://localhost:18444/nifi` |
+| PostgreSQL | orchestration, visualization, observability | `localhost:15432` |
+| Airflow | orchestration | `http://localhost:18080` |
+| MLflow | analytics, orchestration | `http://localhost:15000` |
+| Superset | visualization | `http://localhost:18088` |
+| Prometheus / Grafana | observability | `http://localhost:19090` / `http://localhost:13000` |
+| Hive Metastore | catalog, analytics, orchestration | Interne : `thrift://hive-metastore:9083` |
+| Exporteur pipeline | observability | Interne : `http://pipeline-exporter:9108/metrics` |
+
+Tous les ports publiés restent sur `127.0.0.1`. L'observabilité ne démarre pas le transport ; aucune collecte Alpaca n'est lancée par ces ajouts. L'UI Spark reste désactivée même si le port 14040 est réservé.
+
+## Stockage, ressources et état des données
+
+`MARKETPULSE_DATA_PATH` est monté sur `/mnt/marketpulse`. Bronze historique, Silver et Gold sont présents sur la machine auditée. Spark analytique lit la racine en lecture seule ; Gold, le warehouse et `monitoring` ont des montages modifiables. Le scheduler a besoin de la racine modifiable pour les traitements Bronze/Silver/Gold. L'exporteur ne monte que les métriques, en lecture seule.
+
+Les volumes nommés persistent PostgreSQL, Kafka/NiFi, journaux Airflow, MLflow, Superset, Prometheus, Grafana et `hive_metadata`. Un `down` sans `-v` les conserve. La persistance locale ne constitue pas une sauvegarde indépendante testée.
+
+Les plafonds mémoire des services durables totalisent **21,5 Gio** avec tous les profils : Kafka 0,75 ; NiFi 1,5 ; PostgreSQL 0,5 ; Airflow web 1 ; scheduler 8 ; MLflow 1 ; Spark 6 ; Superset 1 ; Prometheus 0,25 ; Grafana 0,25 ; Hive 1 ; exporteur 0,25. Hors transport, le total est 19,25 Gio. Ce sont des plafonds, pas des consommations mesurées ; les initialisations temporaires ajoutent leurs propres limites. Adapter la capacité Docker ou démarrer par groupes. Aucun nettoyage automatique de données ou d'images n'est prévu.
+
+Le socle conserve Python 3.11 dans les images, PySpark 4.0.5, Delta 4.0.1 et Java 17. Le premier lancement Delta peut nécessiter Maven. MLflow utilise SQLite et `mlflow_data`, pas PostgreSQL. Les paramètres et métriques sont suivis ; les artefacts MLlib restent dans Gold sous la responsabilité de Houssam.
+
+Le run `manual__2026-12-28T18:38:31+00:00` observé lors de l'audit était réussi jusqu'à la publication. PostgreSQL contient 25 000 lignes quotidiennes pour 50 symboles et 50 prévisions. Les données s'arrêtent au 18 décembre 2026 ; les prévisions ciblent le 21 décembre. Ce travail ne les présente pas comme des prévisions actuelles et n'a pas relancé la campagne complète.
+
+## Catalogue Hive partagé
+
+Le metastore léger utilise **Hive 2.3.10 déjà fourni dans l'image Spark**, un Derby embarqué persistant dans `hive_metadata` et le protocole Thrift. Un seul processus metastore ouvre Derby ; plusieurs sessions Spark le consultent. Le service reste interne, sans ACL par table ni authentification forte : il s'agit d'un catalogue local, pas d'un dispositif de sécurité multi-utilisateur.
+
+Dans Compose, `MP_HIVE_METASTORE_URI` active `enableHiveSupport()` et `spark.hadoop.hive.metastore.uris`. Hors Compose, ce paramètre reste optionnel pour préserver les exécutions locales par chemin et les tests existants. Les clients partagent les mêmes chemins internes du warehouse et des données.
 
 ```powershell
-docker compose --profile transport up -d
-docker compose --profile analytics up -d --build
-docker compose --profile orchestration up -d
-docker compose --profile visualization up -d --build
+docker compose exec -T spark python -m scripts.register_catalog
 ```
 
-Une commande `down` sans `-v` conserve les volumes. Ne pas publier les fichiers
-`.env`, ne pas inclure les secrets dans les journaux et ne pas activer les
-services d'acquisition Alpaca sans les autorisations propres a Hiba.
+Le script enregistre les tables existantes par `CREATE TABLE ... USING DELTA LOCATION`. Il ne crée ni ne réécrit de données ; une divergence de chemin est refusée. Les absences sont listées dans `unavailable`. Six tables sont enregistrées localement : `bronze.raw_history`, `silver.market_bars`, `silver.quarantine`, `gold.daily`, `gold.features`, `gold.predictions`. `bronze.raw_stream` et `silver.instruments` sont absentes ; leur production relève de Hiba.
 
-L'absence actuelle de `data/campaigns/iex-2024-2026` et de
-`data/lakehouse/silver/market_bars` interdit tout test analytique sur la
-campagne reelle tant qu'elle n'a pas ete recopiee depuis la machine qui la
-detient. Un lancement Compose ne constitue pas un test de bout en bout.
+Le redémarrage du metastore et une relecture depuis une nouvelle session ont confirmé la persistance : `spark.table("gold.daily").count()` renvoie 25 000 et `gold.predictions` renvoie 50. Les avertissements SerDe indiquent un enregistrement au format Spark ; HiveQL seul ne lit pas automatiquement Delta.
 
-Les dashboards metier et l'instrumentation operationnelle detaillee restent a
-valider dans les blocs Superset et Prometheus/Grafana.
+## Airflow, qualité et fraîcheur
+
+La chaîne historique existante est conservée. La qualité passe par `monitoring.quality_job`, qui délègue à `quality.validate.run` et enregistre son rapport après succès, sans modifier le module métier de Hiba. Deux tâches suivent la publication : `check_publication_freshness`, puis `register_delta_catalog`.
+
+La fraîcheur compare la fin de séance métier, la publication et l'heure courante. Le diagnostic est retourné en XCom et journalisé sous `MARKET_DATA_STALE` si nécessaire. `MP_FRESHNESS_MAX_AGE_HOURS=96` est un seuil civil configurable, pas un calendrier boursier. Par défaut, l'avertissement conserve l'exploitation d'un historique volontaire ; `MP_FRESHNESS_STRICT=true` fait échouer la tâche si les données sont absentes/anciennes. Une republication ne rajeunit pas la date métier.
+
+La cadence hebdomadaire utilise `data_interval_end`, avec repli sur `logical_date`, pour traiter l'intervalle vendredi-lundi. Le DAG reste à 07:00 UTC les jours de semaine, sans rattrapage et avec un seul run actif. Le contrôle Kafka reste un contrôle TCP indépendant, sans garantie de fonctionnement du consommateur.
+
+## Prometheus et Grafana
+
+L'exporteur lit les bases Airflow et métier en sessions SQL read-only avec timeout. Il expose états/nombres des runs et tâches, durées moyennes des tâches sur sept jours, quantités publiées, fraîcheur, rapports qualité et progression Spark. Il réutilise les comptes de service locaux ; une session read-only ne remplace pas un futur rôle SQL de supervision à privilèges minimaux.
+
+| Famille | Métriques | Sens |
+| --- | --- | --- |
+| Airflow | `marketpulse_airflow_runs`, `marketpulse_airflow_tasks` | Jauges des lignes conservées par état, pas compteurs cumulés de tentatives |
+| Durées | `marketpulse_airflow_task_duration_seconds` | Moyenne par tâche sur sept jours |
+| Fraîcheur | `marketpulse_data_age_seconds`, `marketpulse_publication_gap_seconds` | Âge métier et écart avec la publication |
+| Qualité | `marketpulse_quality_rejected_records`, `marketpulse_quality_rejections_by_reason` | Instantané courant ou dernier run selon `scope` ; plusieurs motifs possibles par rejet |
+| Spark | `marketpulse_stream_input_rows_per_second`, `marketpulse_stream_batch_duration_seconds` | Dernière progression réelle observée |
+| Kafka | `marketpulse_kafka_high_watermark`, `marketpulse_kafka_spark_lag` | Offsets de fin du broker moins offsets traités par Spark |
+| Disponibilité | `marketpulse_source_up`, `marketpulse_exporter_collection_success` | Absence d'observation distincte d'un échec de collecte |
+
+```powershell
+docker compose exec -T spark python -m monitoring.quality_job --snapshot-only
+```
+
+Cette commande relit uniquement la quarantaine et crée `data/monitoring/quality.json`, sans relancer le nettoyage. Les futurs traitements qualité remplacent le rapport. Les fichiers sont atomiques et lisibles entre les utilisateurs Spark et exporteur ; ils ne contiennent ni clés ni payloads.
+
+`MP_STREAM_METRICS_PATH` active le listener Spark. Compose le définit pour le service Spark sur `data/monitoring/stream.json`. Un consommateur lancé ailleurs doit recevoir ce paramètre, le module `monitoring` et un montage modifiable. Une requête suivie utilise un fichier distinct ; le hook actuel vise une requête Bronze par déploiement.
+
+Pour relever les offsets Kafka, démarrer le transport autorisé, définir `MP_METRICS_KAFKA_BROKERS=kafka:9092` et recréer l'exporteur. Celui-ci ne souscrit pas aux données, ne valide pas d'offsets et ne crée pas de topics. Spark suit ses offsets dans ses checkpoints : le lag affiché est celui de sa progression, pas un lag de groupe supposé. Sans progression, il reste **non observé**, jamais forcé à zéro.
+
+Prometheus collecte deux cibles, lui-même et `pipeline-exporter:9108`. Grafana charge automatiquement le dashboard UID `marketpulse-pipeline`, ses 15 panneaux et la datasource UID `marketpulse-prometheus`. Les panneaux streaming restent indisponibles jusqu'à une observation réelle. Un listener a été testé sur une source Spark `rate` temporaire ; ce test n'est pas une réception Alpaca.
+
+## Superset : reconstruction, vues et lecteur
+
+`provision_marketpulse_enriched.py` reconstruit le dashboard enrichi à huit graphiques (quatre KPI, Top 10, évolution et deux tableaux), plus les trois dashboards Marché, Risque et Prévisions. Les identifiants de datasets/graphiques et les filtres Période/Symbole sont résolus à chaque initialisation. Les objets minimaux existants sont conservés.
+
+Les datasets virtuels `market_view`, `risk_view`, `prediction_comparison` utilisent seulement des SELECT sur les deux tables réelles. La variation porte sur les clôtures disponibles ; la courbe de risque est une moyenne de volatilités par action, pas celle d'un portefeuille. Le seuil 0,03 est pédagogique. La comparaison joint la **date cible** et une séance terminée ; observation et erreur restent NULL si la cible manque. Source, mode, provenance et dates métier/publication sont visibles dans les tableaux.
+
+`MarketPulseReader` n'a pas d'écriture Chart/Dashboard/Dataset/Database, ni SQL Lab, ni accès aux datasets synthétiques. Il lit les cinq datasets réels autorisés : deux physiques et trois virtuels. Seuls des états temporaires de filtres/liens restent modifiables pour naviguer. Le script refuse un nom lecteur correspondant à un administrateur existant ; les autres comptes sont préservés. Le secret `SUPERSET_READER_PASSWORD` est local et n'est pas affiché ; une réinitialisation ne change pas le mot de passe d'un lecteur existant.
+
+La démo synthétique reste séparée ; son provisionnement est ignoré si ses tables sont absentes sur une installation neuve.
+
+```powershell
+docker compose --profile visualization run --rm -T --no-deps superset-init
+docker compose --profile visualization run --rm -T --no-deps --entrypoint python superset-init /opt/marketpulse/scripts/validate_superset.py
+./scripts/validate_superset_fresh.ps1
+```
+
+La dernière commande crée une base de métadonnées éphémère, initialise et valide les objets, puis supprime uniquement cette base. Les tables métier et la base Superset active sont préservées.
+
+## Validation et interfaces communes
+
+Voir [ZAKARIA_IMPLEMENTATION_VALIDATION.md](ZAKARIA_IMPLEMENTATION_VALIDATION.md) pour les commandes, résultats et validations différées ; [GOVERNANCE_CATALOG.md](GOVERNANCE_CATALOG.md) pour les propriétaires, accès et données personnelles. Les nouvelles conventions de noms catalogués et de fichiers de métriques sont à partager avec l'équipe. Aucun contrat de bougie, schéma ou calcul métier n'est changé.
+
+Les contrôles réels d'exploitation ne remplacent pas un test WebSocket en séance, une démonstration Kafka/NiFi ou un nouveau calcul complet de campagne. L'absence de données streaming et du référentiel Delta est explicitement conservée.
+
+Références : [Spark et Hive Metastore](https://spark.apache.org/docs/4.0.1/sql-data-sources-hive-tables.html#interacting-with-different-versions-of-hive-metastore), [métriques Airflow 2.10.5](https://airflow.apache.org/docs/apache-airflow/2.10.5/administration-and-deployment/logging-monitoring/metrics.html), [permissions Superset 4.1.1](https://github.com/apache/superset/blob/4.1.1/superset/security/manager.py). Ici les états Airflow sont exposés par lectures SQL plutôt que par une nouvelle pile StatsD.

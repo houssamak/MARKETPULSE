@@ -42,6 +42,17 @@ with app.app_context():
 PY
 
 python - <<'PY'
+import sys
+sys.path.insert(0, "/opt/marketpulse")
+from superset.app import create_app
+
+app = create_app()
+with app.app_context():
+    from provision_marketpulse_enriched import provision
+    print(provision())
+PY
+
+python - <<'PY'
 from superset.app import create_app
 
 app = create_app()

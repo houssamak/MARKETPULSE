@@ -39,4 +39,14 @@ def create_spark_session(
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
     )
-    return configure_spark_with_delta_pip(builder, extra_packages=extra_packages).getOrCreate()
+    metastore = env.get("MP_HIVE_METASTORE_URI")
+    if metastore:
+        builder = (builder.config("spark.hadoop.hive.metastore.uris", metastore)
+                   .enableHiveSupport())
+    spark = configure_spark_with_delta_pip(builder, extra_packages=extra_packages).getOrCreate()
+    metrics_path = env.get("MP_STREAM_METRICS_PATH")
+    if metrics_path:
+        from monitoring.spark_metrics import attach_listener
+
+        attach_listener(spark, Path(metrics_path))
+    return spark

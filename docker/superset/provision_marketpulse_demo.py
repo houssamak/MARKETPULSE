@@ -48,7 +48,17 @@ def chart(name: str, table: SqlaTable, columns: list[str]) -> Slice:
     return result
 
 
-def provision() -> Dashboard:
+def provision() -> Dashboard | None:
+    # Synthetic fixtures are optional; a clean real-data deployment has no demo schema.
+    from sqlalchemy import inspect
+    from superset.models.core import Database
+
+    database = db.session.query(Database).filter_by(database_name=DATABASE_NAME).one()
+    with database.get_sqla_engine() as engine:
+        inspector = inspect(engine)
+        if not all(inspector.has_table(name, schema="marketpulse_demo")
+                   for name in ("daily_summary", "volatility_predictions")):
+            return None
     daily = chart(
         DAILY_TITLE,
         dataset("daily_summary"),

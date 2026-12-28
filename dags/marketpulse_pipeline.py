@@ -56,7 +56,7 @@ def validate_and_publish_silver() -> None:
     )
     if not any((path / "_delta_log").is_dir() for path in bronze_paths):
         raise AirflowSkipException("Aucune table Bronze Delta disponible.")
-    _run_spark_module("quality.validate")
+    _run_spark_module("monitoring.quality_job")
 
 
 def inspect_silver() -> None:
@@ -82,8 +82,9 @@ def refresh_gold() -> None:
 
 
 def route_retraining(**context: object) -> str:
-    logical_date = context["logical_date"]
-    return "train_real" if logical_date.weekday() == 0 else "skip_retraining"
+    # A scheduled interval can start on Friday and finish on Monday.
+    scheduled_date = context.get("data_interval_end") or context["logical_date"]
+    return "train_real" if scheduled_date.weekday() == 0 else "skip_retraining"
 
 
 def train_real_model() -> None:
@@ -127,6 +128,34 @@ def publish_gold_to_postgres() -> None:
     )
     if result.returncode:
         raise AirflowException(f"Publication PostgreSQL échouée (code {result.returncode})")
+
+
+def check_publication_freshness() -> dict:
+    """Signaler les données anciennes sans bloquer une campagne historique autorisée."""
+    from datetime import datetime, timezone
+    from monitoring.exporter import connect
+    from monitoring.freshness import assess_freshness, publication_times
+
+    connection = connect("marketpulse")
+    try:
+        market, published = publication_times(connection)
+    finally:
+        connection.close()
+    report = assess_freshness(market, published, datetime.now(timezone.utc),
+                              float(os.environ.get("MP_FRESHNESS_MAX_AGE_HOURS", "96")) * 3600)
+    if report["stale"]:
+        logging.warning("MARKET_DATA_STALE: %s", json.dumps(report))
+        if os.environ.get("MP_FRESHNESS_STRICT", "false").lower() == "true":
+            raise AirflowException("Données publiées absentes ou trop anciennes")
+    else:
+        logging.info("MARKET_DATA_FRESH: %s", json.dumps(report))
+    return report
+
+
+def register_delta_catalog() -> None:
+    if not os.environ.get("MP_HIVE_METASTORE_URI"):
+        raise AirflowSkipException("Catalogue partagé non configuré.")
+    _run_spark_module("scripts.register_catalog")
 
 
 with DAG(
@@ -185,7 +214,14 @@ with DAG(
         python_callable=publish_gold_to_postgres,
         trigger_rule=TriggerRule.NONE_FAILED,
     )
+    freshness = PythonOperator(
+        task_id="check_publication_freshness", python_callable=check_publication_freshness,
+    )
+    catalog = PythonOperator(
+        task_id="register_delta_catalog", python_callable=register_delta_catalog,
+    )
 
     historical_ingestion >> silver_quality >> silver_inspection >> gold_refresh
     gold_refresh >> training_branch >> [train_model, skip_retraining]
     [train_model, skip_retraining] >> prediction >> postgres_publication
+    postgres_publication >> freshness >> catalog
