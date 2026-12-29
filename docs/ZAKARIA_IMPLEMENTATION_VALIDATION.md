@@ -1,5 +1,7 @@
 # Validation des intégrations de Zakaria
 
+Ce journal conserve l'état de l'intégration initiale. Le [contrôle temps réel du 29 décembre](REALTIME_VALIDATION.md) complète les réserves ci-dessous concernant le transport, Bronze streaming et le listener alimenté par un rejeu réel.
+
 Cette intervention complète l'audit initial sur `feature/orchestration-viz-governance`. Aucune collecte Alpaca, campagne de réentraînement ni réécriture des tables métier n'a été déclenchée. Aucun push n'est autorisé ni effectué. Les résultats ci-dessous distinguent tests simulés et intégrations locales réelles.
 
 ## Changements livrés

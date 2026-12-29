@@ -24,7 +24,7 @@ services:
       - kafka_data:/var/lib/kafka/data
     mem_limit: 768m
     healthcheck:
-      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -41,6 +41,7 @@ services:
     environment:
       SINGLE_USER_CREDENTIALS_USERNAME: ${NIFI_USERNAME:?Set NIFI_USERNAME in .env}
       SINGLE_USER_CREDENTIALS_PASSWORD: ${NIFI_PASSWORD:?Set NIFI_PASSWORD in .env}
+      NIFI_WEB_HTTPS_HOST: "0.0.0.0"
       NIFI_WEB_PROXY_HOST: localhost:18444,127.0.0.1:18444
       NIFI_JVM_HEAP_INIT: 512m
       NIFI_JVM_HEAP_MAX: 1g
@@ -267,6 +268,13 @@ services:
       MP_SPARK_EXECUTOR_MEMORY: "4g"
       MP_HIVE_METASTORE_URI: thrift://hive-metastore:9083
       MP_STREAM_METRICS_PATH: /mnt/marketpulse/monitoring/stream.json
+      MP_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      MP_KAFKA_TOPIC: ${MP_KAFKA_TOPIC:-marketpulse.bars.v1}
+      MP_POSTGRES_HOST: postgres
+      MP_POSTGRES_PORT: "5432"
+      MP_POSTGRES_DB: marketpulse
+      MP_POSTGRES_USER: ${MARKETPULSE_DB_USER:?Set MARKETPULSE_DB_USER in .env}
+      MP_POSTGRES_PASSWORD: ${MARKETPULSE_DB_PASSWORD:?Set MARKETPULSE_DB_PASSWORD in .env}
       PYSPARK_PYTHON: python
       MLFLOW_TRACKING_URI: http://mlflow:5000
       HOME: /home/spark
@@ -297,6 +305,8 @@ services:
         bind:
           create_host_path: true
       - ${MARKETPULSE_DATA_PATH:-./data}/monitoring:/mnt/marketpulse/monitoring
+      - ${MARKETPULSE_DATA_PATH:-./data}/checkpoints:/mnt/marketpulse/checkpoints
+      - ${MARKETPULSE_DATA_PATH:-./data}/lakehouse/bronze/raw_stream:/mnt/marketpulse/lakehouse/bronze/raw_stream
     ports:
       - "127.0.0.1:14040:4040"
     command: ["sleep", "infinity"]
@@ -329,6 +339,7 @@ services:
       - ./docker/superset/provision_marketpulse.py:/opt/marketpulse/provision_marketpulse.py:ro
       - ./docker/superset/provision_marketpulse_demo.py:/opt/marketpulse/provision_marketpulse_demo.py:ro
       - ./docker/superset/provision_marketpulse_enriched.py:/opt/marketpulse/provision_marketpulse_enriched.py:ro
+      - ./docker/superset/provision_marketpulse_realtime.py:/opt/marketpulse/provision_marketpulse_realtime.py:ro
       - ./scripts:/opt/marketpulse/scripts:ro
     command: ["/bin/sh", "/opt/marketpulse/superset-init.sh"]
     mem_limit: 768m

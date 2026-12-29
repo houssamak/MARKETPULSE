@@ -1,16 +1,18 @@
 """Provision the versioned MarketPulse NiFi flow through the NiFi API."""
 
 import os
+import time
 from urllib.parse import urlsplit
 
 import requests
+from dotenv import dotenv_values
 
-from config.paths import settings
+from config.paths import PROJECT_ROOT
 
 
 def provision(session: requests.Session, base: str, inbox: str, rejects: str,
               brokers: str, topic: str) -> str:
-    """Create a durable outbox-to-Kafka flow in its own process group."""
+    """Create or safely resume a durable outbox-to-Kafka process group."""
     def call(method: str, path: str, **kwargs) -> dict:
         response = session.request(method, base + path, timeout=30, **kwargs)
         response.raise_for_status()
@@ -20,7 +22,45 @@ def provision(session: requests.Session, base: str, inbox: str, rejects: str,
     name = "MarketPulse outbox to Kafka"
     existing = [child for child in root["flow"]["processGroups"] if child["component"]["name"] == name]
     if existing:
-        raise RuntimeError("Un groupe MarketPulse existe déjà sur cette instance")
+        if len(existing) != 1:
+            raise RuntimeError("Plusieurs groupes MarketPulse : intervention requise")
+        group = existing[0]["id"]
+        flow = call("GET", f"/flow/process-groups/{group}")["processGroupFlow"]["flow"]
+        processors = flow.get("processors", [])
+        expected = {"GetFile", "EvaluateJsonPath", "RouteOnAttribute", "PublishKafka_2_6", "PutFile"}
+        kinds = {item["component"]["type"].rsplit(".", 1)[-1] for item in processors}
+        if kinds != expected or len(processors) != 5 or len(flow.get("connections", [])) != 7:
+            raise RuntimeError("Groupe MarketPulse incomplet : conserver les files et inspecter le flux")
+        publisher = next(item["component"] for item in processors
+                         if item["component"]["type"].endswith(".PublishKafka_2_6"))
+        properties = publisher["config"]["properties"]
+        if properties.get("bootstrap.servers") != brokers or properties.get("topic") != topic:
+            raise RuntimeError("Le flux existant cible un autre broker ou topic ; aucune modification appliquée")
+        # A one-second delay on every processor limits the graph to one event/sec.
+        changes = [(item, "1 sec" if item["component"]["type"].endswith(".GetFile") else "0 sec")
+                   for item in processors]
+        changes = [(item, period) for item, period in changes
+                   if item["component"]["config"].get("schedulingPeriod") != period]
+        if changes:
+            call("PUT", f"/flow/process-groups/{group}", json={"id": group, "state": "STOPPED"})
+            for item, period in changes:
+                processor_id = item["id"]
+                deadline = time.monotonic() + 30
+                while True:
+                    current = call("GET", f"/processors/{processor_id}")
+                    active = current.get("status", {}).get("aggregateSnapshot", {}).get("activeThreadCount", 0)
+                    if current["component"]["state"] == "STOPPED" and active == 0:
+                        break
+                    if time.monotonic() >= deadline:
+                        raise RuntimeError("Arrêt du processeur NiFi non confirmé ; files conservées")
+                    time.sleep(0.25)
+                call("PUT", f"/processors/{processor_id}", json={
+                    "revision": current["revision"], "component": {
+                        "id": processor_id, "config": {"schedulingPeriod": period},
+                    },
+                })
+        call("PUT", f"/flow/process-groups/{group}", json={"id": group, "state": "RUNNING"})
+        return group
     group = call("POST", f"/process-groups/{root['id']}/process-groups", json={
         "revision": {"version": 0}, "component": {"name": name, "position": {"x": 0, "y": 0}}
     })["id"]
@@ -30,7 +70,8 @@ def provision(session: requests.Session, base: str, inbox: str, rejects: str,
         return call("POST", f"/process-groups/{group}/processors", json={
             "revision": {"version": 0}, "component": {
                 "name": name, "type": kind, "position": {"x": x, "y": 0},
-                "config": {"properties": properties, "schedulingPeriod": "1 sec",
+                "config": {"properties": properties,
+                           "schedulingPeriod": "1 sec" if kind.endswith(".GetFile") else "0 sec",
                            "autoTerminatedRelationships": terminate or []},
             },
         })["id"]
@@ -77,18 +118,25 @@ def provision(session: requests.Session, base: str, inbox: str, rejects: str,
 
 
 def main() -> None:
-    env = settings()
-    base = env.get("MP_NIFI_API") or "https://localhost:18443/nifi-api"
+    # Match Compose credentials without requiring PowerShell environment exports.
+    env = {**dotenv_values(PROJECT_ROOT / ".env", interpolate=False), **os.environ}
+    base = env.get("MP_NIFI_API") or "https://localhost:18444/nifi-api"
     if urlsplit(base).scheme != "https":
         raise ValueError("L’API NiFi doit être accessible en HTTPS")
     with requests.Session() as session:
         session.verify = env.get("MP_NIFI_CA") or True
-        if os.environ.get("MP_NIFI_TEST_SELF_SIGNED") == "1":
+        if env.get("MP_NIFI_TEST_SELF_SIGNED") == "1":
             if urlsplit(base).hostname not in {"localhost", "127.0.0.1"}:
                 raise ValueError("Le certificat de test est réservé au loopback")
             session.verify = False
+            import urllib3
+            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+        username = env.get("MP_NIFI_USERNAME") or env.get("NIFI_USERNAME")
+        password = env.get("MP_NIFI_PASSWORD") or env.get("NIFI_PASSWORD")
+        if not username or not password:
+            raise ValueError("Configurer MP_NIFI_USERNAME/MP_NIFI_PASSWORD ou NIFI_USERNAME/NIFI_PASSWORD")
         access = session.post(base + "/access/token", data={
-            "username": os.environ["MP_NIFI_USERNAME"], "password": os.environ["MP_NIFI_PASSWORD"],
+            "username": username, "password": password,
         }, timeout=20)
         access.raise_for_status()
         session.headers["Authorization"] = f"Bearer {access.text}"

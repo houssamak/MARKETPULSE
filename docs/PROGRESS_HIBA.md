@@ -1,5 +1,19 @@
 # Suivi du périmètre de Hiba Sabri
 
+## Publication opérationnelle Superset · 29 décembre 2026
+
+- Suite explicitement demandée par Zakaria : les 1 353 événements Bronze présents sont publiés dans `marketpulse.realtime_bars`, avec upsert par coordonnées Kafka et conservation des dernières données. Le callback de publication du consommateur est optionnel ; le parcours Bronze seul reste disponible.
+- `demo_realtime.ps1 -Mode Drain` et `-Mode Follow` intègrent la publication. Le dashboard dédié affiche 1 353 lignes et 1 353 événements, avec refresh 10 secondes, sans changement des tables batch. Une seconde publication rapporte zéro ligne modifiée. Les dix nouveaux tests portent le total à 165 réussites.
+- [Procédure et preuves Superset](REALTIME_SUPERSET.md). Cette vue d'événements n'est pas une nouvelle validation de Silver/Great Expectations ; le critère de réception d'une bougie live reste en attente d'une activité IEX réelle.
+
+## Intégration Compose principal · 29 décembre 2026
+
+- Intervention explicitement demandée sur la branche `feature/orchestration-viz-governance` : correction de l'écoute HTTPS NiFi dans Compose, des montages Spark checkpoints/Bronze streaming et du chargement des identifiants NiFi depuis `.env`. Le Compose isolé `marketpulse-hiba` et les validations antérieures ci-dessous sont conservés.
+- NiFi est sain, l'interface locale répond HTTP 200, les cinq processeurs du groupe sont RUNNING, sans erreur de validation ni FlowFile en attente. Les 1 329 événements replay présents ont été archivés avant consommation, puis rapprochés par identifiant et payload avec Kafka et Bronze. Un rejeu court supplémentaire a produit 12 événements : **1 341 messages Kafka et 1 341 lignes Bronze**, avec coordonnées Kafka uniques.
+- Spark `--available-now` a terminé avec le checkpoint canonique à l'offset 1 341. Une nouvelle exécution sans publication ne crée pas de commit Delta supplémentaire : version 2 inchangée. Aucun checkpoint ni volume n'a été supprimé.
+- **155 tests unitaires réussis**, zéro échec. Les tests simulés sont distincts des contrôles Docker/Kafka/Spark réels. Procédure : [REALTIME_DEMO.md](REALTIME_DEMO.md), résultats : [REALTIME_VALIDATION.md](REALTIME_VALIDATION.md).
+- Le contrôle WebSocket réel de dix secondes confirme connexion, authentification et souscription AAPL/MSFT/NVDA, mais zéro bougie reçue. La réception live en séance reste un critère obligatoire en attente ; cette intervention ne clôture pas ce point et ne revendique pas une nouvelle validation Gold/ML ou Superset.
+
 ## Reprise autonome · Phase 10
 
 - Phases 3 à 9 fusionnées via les PR #3 à #9. NiFi 1.28.1 et Kafka 3.9.1 sont actifs dans le Compose isolé `marketpulse-hiba`. Douze événements Replay reçus avec leurs clés, partition 0 et offsets 30 à 41.

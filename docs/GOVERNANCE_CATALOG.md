@@ -10,7 +10,7 @@ Les noms `bronze.*`, `silver.*`, `gold.*` sont des interfaces techniques à pré
 | --- | --- | --- | --- | --- | --- |
 | Campagnes et checkpoints | Hiba | Collecte autorisée et reprise par lot | `<data>/campaigns/...` ou chemins configurés, JSONL/JSON | Acquisition vérifiable et replay | Collecteur écrit ; Spark lit ; hors Git |
 | `bronze.raw_history` | Hiba | Lots complétés via DAG | `<data>/lakehouse/bronze/raw_history`, Delta | Payload brut et provenance | Ingestion écrit ; qualité lit ; catalogué |
-| `bronze.raw_stream` | Hiba | Chaque micro-batch actif | `<data>/lakehouse/bronze/raw_stream`, Delta | Payload et coordonnées Kafka | Consommateur écrit ; qualité lit ; absent localement |
+| `bronze.raw_stream` | Hiba | Chaque micro-batch actif | `<data>/lakehouse/bronze/raw_stream`, Delta | Payload et coordonnées Kafka | Consommateur écrit ; qualité lit ; 1 341 lignes de rejeu validées le 29 décembre |
 | `silver.market_bars` | Hiba | Après contrôle Bronze | `<data>/lakehouse/silver/market_bars`, Delta | Bougies normalisées, dédupliquées | Qualité écrit ; analytics lit ; catalogué |
 | `silver.instruments` | Hiba | Actualisation du référentiel | `<data>/lakehouse/silver/instruments`, Delta attendu | Instrument, entreprise, secteur connu ou NULL | Hiba écrit ; analytics lit ; Delta absent localement |
 | `silver.quarantine` | Hiba | À chaque traitement qualité | `<data>/lakehouse/quarantine`, Delta | Rejets et motifs | Qualité écrit ; exploitation lit ; catalogué |
@@ -20,6 +20,7 @@ Les noms `bronze.*`, `silver.*`, `gold.*` sont des interfaces techniques à pré
 | Modèle et pointeur | Houssam | Réentraînement prévu le lundi | `<data>/lakehouse/gold/models/<id>` et `model.json` | Pipeline MLlib et provenance | ML écrit ; prédiction/publication lisent |
 | `marketpulse.daily_summary` | Zakaria (publication), Houssam (mesures) | Publication après Gold | PostgreSQL `marketpulse` | Restitution quotidienne | Application écrit ; Superset SELECT ; 25 000 lignes observées |
 | `marketpulse.volatility_predictions` | Zakaria (publication), Houssam (modèle) | Après prédiction | PostgreSQL `marketpulse` | Restitution des prévisions | Même séparation ; 50 lignes observées |
+| `marketpulse.realtime_bars` | Zakaria (publication), Hiba (événements source) | Reprise initiale puis chaque micro-batch avec `Follow`, ou `Drain` | PostgreSQL `marketpulse` | Journal des événements Replay/Live, distinct des agrégats batch | Application upsert ; Superset SELECT ; 1 353 événements publiés ; conservation sans effacement automatique |
 | `marketpulse_demo.*` | Équipe, intégration Zakaria | Démonstration synthétique | Schéma PostgreSQL séparé | Scénarios pédagogiques | Aucun accès du lecteur réel ; optionnel |
 | `market_view`, `risk_view`, `prediction_comparison` | Zakaria | SELECT à l'affichage | Datasets virtuels Superset | Marché, risque et prévu/observé | Lecteur limité ; aucune table SQL supplémentaire |
 | Métadonnées Airflow | Zakaria | Au fil des traitements | Base PostgreSQL `airflow` | États et historique | Services Airflow ; exporteur en session read-only |
