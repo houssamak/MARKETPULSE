@@ -5,6 +5,10 @@ La configuration actuelle et les nouvelles intégrations de Zakaria sont décrit
 [le catalogue de gouvernance](docs/GOVERNANCE_CATALOG.md) et
 [le journal de validation](docs/ZAKARIA_IMPLEMENTATION_VALIDATION.md).
 
+Le parcours NiFi → Kafka → Bronze et les commandes PowerShell de soutenance sont dans
+[la procédure temps réel/rejeu](docs/REALTIME_DEMO.md), avec les
+[preuves de validation](docs/REALTIME_VALIDATION.md).
+
 ## Infrastructure locale (Zakaria)
 
 La configuration Docker Compose et les profils de services sont decrits dans

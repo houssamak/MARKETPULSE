@@ -10,7 +10,7 @@ Les noms `bronze.*`, `silver.*`, `gold.*` sont des interfaces techniques à pré
 | --- | --- | --- | --- | --- | --- |
 | Campagnes et checkpoints | Hiba | Collecte autorisée et reprise par lot | `<data>/campaigns/...` ou chemins configurés, JSONL/JSON | Acquisition vérifiable et replay | Collecteur écrit ; Spark lit ; hors Git |
 | `bronze.raw_history` | Hiba | Lots complétés via DAG | `<data>/lakehouse/bronze/raw_history`, Delta | Payload brut et provenance | Ingestion écrit ; qualité lit ; catalogué |
-| `bronze.raw_stream` | Hiba | Chaque micro-batch actif | `<data>/lakehouse/bronze/raw_stream`, Delta | Payload et coordonnées Kafka | Consommateur écrit ; qualité lit ; absent localement |
+| `bronze.raw_stream` | Hiba | Chaque micro-batch actif | `<data>/lakehouse/bronze/raw_stream`, Delta | Payload et coordonnées Kafka | Consommateur écrit ; qualité lit ; 1 341 lignes de rejeu validées le 29 décembre |
 | `silver.market_bars` | Hiba | Après contrôle Bronze | `<data>/lakehouse/silver/market_bars`, Delta | Bougies normalisées, dédupliquées | Qualité écrit ; analytics lit ; catalogué |
 | `silver.instruments` | Hiba | Actualisation du référentiel | `<data>/lakehouse/silver/instruments`, Delta attendu | Instrument, entreprise, secteur connu ou NULL | Hiba écrit ; analytics lit ; Delta absent localement |
 | `silver.quarantine` | Hiba | À chaque traitement qualité | `<data>/lakehouse/quarantine`, Delta | Rejets et motifs | Qualité écrit ; exploitation lit ; catalogué |

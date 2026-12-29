@@ -31,7 +31,7 @@ Tous les ports publiés restent sur `127.0.0.1`. L'observabilité ne démarre pa
 
 ## Stockage, ressources et état des données
 
-`MARKETPULSE_DATA_PATH` est monté sur `/mnt/marketpulse`. Bronze historique, Silver et Gold sont présents sur la machine auditée. Spark analytique lit la racine en lecture seule ; Gold, le warehouse et `monitoring` ont des montages modifiables. Le scheduler a besoin de la racine modifiable pour les traitements Bronze/Silver/Gold. L'exporteur ne monte que les métriques, en lecture seule.
+`MARKETPULSE_DATA_PATH` est monté sur `/mnt/marketpulse`. Bronze historique, Silver et Gold sont présents sur la machine auditée. Spark lit la racine en lecture seule ; Gold, le warehouse, `monitoring`, les checkpoints et Bronze streaming ont des montages modifiables distincts. Le scheduler a besoin de la racine modifiable pour les traitements Bronze/Silver/Gold. L'exporteur ne monte que les métriques, en lecture seule.
 
 Les volumes nommés persistent PostgreSQL, Kafka/NiFi, journaux Airflow, MLflow, Superset, Prometheus, Grafana et `hive_metadata`. Un `down` sans `-v` les conserve. La persistance locale ne constitue pas une sauvegarde indépendante testée.
 
@@ -51,7 +51,7 @@ Dans Compose, `MP_HIVE_METASTORE_URI` active `enableHiveSupport()` et `spark.had
 docker compose exec -T spark python -m scripts.register_catalog
 ```
 
-Le script enregistre les tables existantes par `CREATE TABLE ... USING DELTA LOCATION`. Il ne crée ni ne réécrit de données ; une divergence de chemin est refusée. Les absences sont listées dans `unavailable`. Six tables sont enregistrées localement : `bronze.raw_history`, `silver.market_bars`, `silver.quarantine`, `gold.daily`, `gold.features`, `gold.predictions`. `bronze.raw_stream` et `silver.instruments` sont absentes ; leur production relève de Hiba.
+Le script enregistre les tables existantes par `CREATE TABLE ... USING DELTA LOCATION`. Il ne crée ni ne réécrit de données ; une divergence de chemin est refusée. Les absences sont listées dans `unavailable`. Les six tables initiales sont `bronze.raw_history`, `silver.market_bars`, `silver.quarantine`, `gold.daily`, `gold.features`, `gold.predictions`. L'intégration du 29 décembre ajoute `bronze.raw_stream`, soit sept tables disponibles. `silver.instruments` reste absente localement ; sa production relève de Hiba.
 
 Le redémarrage du metastore et une relecture depuis une nouvelle session ont confirmé la persistance : `spark.table("gold.daily").count()` renvoie 25 000 et `gold.predictions` renvoie 50. Les avertissements SerDe indiquent un enregistrement au format Spark ; HiveQL seul ne lit pas automatiquement Delta.
 
@@ -111,6 +111,6 @@ La dernière commande crée une base de métadonnées éphémère, initialise et
 
 Voir [ZAKARIA_IMPLEMENTATION_VALIDATION.md](ZAKARIA_IMPLEMENTATION_VALIDATION.md) pour les commandes, résultats et validations différées ; [GOVERNANCE_CATALOG.md](GOVERNANCE_CATALOG.md) pour les propriétaires, accès et données personnelles. Les nouvelles conventions de noms catalogués et de fichiers de métriques sont à partager avec l'équipe. Aucun contrat de bougie, schéma ou calcul métier n'est changé.
 
-Les contrôles réels d'exploitation ne remplacent pas un test WebSocket en séance, une démonstration Kafka/NiFi ou un nouveau calcul complet de campagne. L'absence de données streaming et du référentiel Delta est explicitement conservée.
+Le [correctif temps réel du 29 décembre](REALTIME_VALIDATION.md) valide désormais NiFi/Kafka et 1 341 événements de rejeu jusqu'à Bronze streaming. Il ne remplace pas la réception d'une bougie WebSocket en séance ni un nouveau calcul complet de campagne. Le référentiel Delta `silver.instruments` reste absent localement.
 
 Références : [Spark et Hive Metastore](https://spark.apache.org/docs/4.0.1/sql-data-sources-hive-tables.html#interacting-with-different-versions-of-hive-metastore), [métriques Airflow 2.10.5](https://airflow.apache.org/docs/apache-airflow/2.10.5/administration-and-deployment/logging-monitoring/metrics.html), [permissions Superset 4.1.1](https://github.com/apache/superset/blob/4.1.1/superset/security/manager.py). Ici les états Airflow sont exposés par lectures SQL plutôt que par une nouvelle pile StatsD.
