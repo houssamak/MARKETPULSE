@@ -9,7 +9,7 @@ Les corrections portent sur le transport existant et ses montages. Elles conserv
 - `ingestion/nifi_flow.py` charge `.env`, avec priorité à l'environnement du processus. `MP_NIFI_USERNAME` / `MP_NIFI_PASSWORD` sont acceptés ; lorsqu'ils sont vides, les variables `NIFI_USERNAME` / `NIFI_PASSWORD` de Compose sont utilisées. Le port API par défaut est corrigé en **18444**.
 - Le groupe NiFi complet peut être relancé sans créer un second groupe. Une cible Kafka différente ou un groupe incomplet est refusé sans supprimer de files. Les processeurs intermédiaires utilisent une cadence `0 sec`, avec scrutation GetFile à `1 sec` : l'ancienne cadence à une seconde par processeur plafonnait le flux à environ un événement par seconde. La mise à jour d'une cadence arrête temporairement les processeurs concernés, attend la fin de leurs tâches et conserve les files.
 - `scripts/verify_realtime.py` utilise réellement `kafka-console-consumer.sh`, valide JSON, clé, mode et coordonnées Kafka, puis peut rapprocher les événements et payloads d'un manifeste avec Bronze.
-- `scripts/demo_realtime.ps1` fournit les commandes reproductibles `Setup`, `Replay`, `Live`, `Drain`, `Follow`, `Verify`.
+- `scripts/demo_realtime.ps1` fournit les commandes reproductibles `Setup`, `Replay`, `Live`, `Drain`, `Follow`, `Publish`, `Verify`. Depuis l'ajout de la [publication Superset](REALTIME_SUPERSET.md), `Drain` et `Follow` publient aussi PostgreSQL, et `Verify` contrôle son compteur.
 
 ## Préparation
 
@@ -20,7 +20,7 @@ Depuis `E:\Ecosystem BigData\MARKETPULSE`, dans PowerShell :
 docker compose ps
 ```
 
-Cette commande valide Compose, attend Kafka/NiFi, démarre Spark et ses dépendances, crée le topic s'il manque et déploie/reprend le groupe NiFi. Elle ne réinitialise ni le topic ni ses partitions.
+Cette commande valide Compose, prépare PostgreSQL et sa table dédiée, attend Kafka/NiFi, démarre Spark et Superset, crée le topic s'il manque et déploie/reprend le groupe NiFi. Elle ne réinitialise ni le topic ni ses partitions. Dashboard : http://localhost:18088/superset/dashboard/marketpulse-realtime/
 
 L'interface NiFi est `https://localhost:18444/nifi`. Les identifiants restent dans `.env`. Pour le certificat auto-signé local, `MP_NIFI_TEST_SELF_SIGNED=1` est autorisé uniquement avec une API loopback (`localhost` ou `127.0.0.1`). Un certificat approuvé peut être fourni via `MP_NIFI_CA`. Ne pas copier le jeton API ni les secrets dans les captures.
 
@@ -62,7 +62,7 @@ Les commandes équivalentes sans script sont :
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 -m ingestion.nifi_flow
 .\.venv\Scripts\python.exe -X utf8 -m ingestion.realtime --spool data/nifi/outbox replay data/replay/soutenance-window.jsonl --speed 120
-docker compose exec -T -e MP_KAFKA_BOOTSTRAP_SERVERS=kafka:9092 spark python -m lakehouse.streaming --available-now
+docker compose exec -T -e MP_KAFKA_BOOTSTRAP_SERVERS=kafka:9092 spark python -m scripts.realtime_dashboard --available-now
 .\.venv\Scripts\python.exe -X utf8 -m scripts.verify_realtime kafka
 docker compose exec -T spark python -m scripts.verify_realtime bronze
 ```
@@ -109,6 +109,6 @@ docker compose exec -T spark python -m scripts.register_catalog
 
 Superset ne lit pas directement les payloads Bronze. Il affiche les tables Gold publiées dans PostgreSQL, après le passage par la qualité/Silver et les traitements Gold du DAG existant. Les corrections de transport ne déclenchent pas automatiquement une collecte, un entraînement ni une republication de toute la campagne. Le rejeu d'une minute déjà historique ne doit pas doubler les volumes après réconciliation.
 
-Le guide [INFRASTRUCTURE_ZAKARIA.md](INFRASTRUCTURE_ZAKARIA.md) décrit cette publication et les droits lecteur. La preuve du présent correctif se termine à l'écriture Delta Bronze ; elle n'est pas présentée comme une nouvelle validation du modèle ou une actualisation de Superset.
+Le guide [INFRASTRUCTURE_ZAKARIA.md](INFRASTRUCTURE_ZAKARIA.md) décrit la publication batch et les droits lecteur. La preuve initiale de transport se terminait à Bronze. La [publication opérationnelle ajoutée ensuite](REALTIME_SUPERSET.md) affiche désormais les événements Replay/Live dans un dashboard dédié sans relancer le modèle ni les agrégats batch.
 
 Références : [image Docker Apache NiFi](https://hub.docker.com/r/apache/nifi), [sémantique des messages PublishKafka 1.28](https://nifi.apache.org/docs/nifi-docs/components/org.apache.nifi/nifi-kafka-2-6-nar/1.28.0/org.apache.nifi.processors.kafka.pubsub.PublishKafka_2_6/additionalDetails.html).

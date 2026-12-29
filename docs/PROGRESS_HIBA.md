@@ -1,5 +1,11 @@
 # Suivi du périmètre de Hiba Sabri
 
+## Publication opérationnelle Superset · 29 décembre 2026
+
+- Suite explicitement demandée par Zakaria : les 1 353 événements Bronze présents sont publiés dans `marketpulse.realtime_bars`, avec upsert par coordonnées Kafka et conservation des dernières données. Le callback de publication du consommateur est optionnel ; le parcours Bronze seul reste disponible.
+- `demo_realtime.ps1 -Mode Drain` et `-Mode Follow` intègrent la publication. Le dashboard dédié affiche 1 353 lignes et 1 353 événements, avec refresh 10 secondes, sans changement des tables batch. Une seconde publication rapporte zéro ligne modifiée. Les dix nouveaux tests portent le total à 165 réussites.
+- [Procédure et preuves Superset](REALTIME_SUPERSET.md). Cette vue d'événements n'est pas une nouvelle validation de Silver/Great Expectations ; le critère de réception d'une bougie live reste en attente d'une activité IEX réelle.
+
 ## Intégration Compose principal · 29 décembre 2026
 
 - Intervention explicitement demandée sur la branche `feature/orchestration-viz-governance` : correction de l'écoute HTTPS NiFi dans Compose, des montages Spark checkpoints/Bronze streaming et du chargement des identifiants NiFi depuis `.env`. Le Compose isolé `marketpulse-hiba` et les validations antérieures ci-dessous sont conservés.

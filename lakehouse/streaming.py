@@ -1,6 +1,7 @@
 """Read Kafka envelopes and commit Bronze micro-batches by Kafka offset."""
 
 import argparse
+from collections.abc import Callable
 
 from delta.tables import DeltaTable
 from pyspark.sql import DataFrame, SparkSession, functions as F
@@ -50,7 +51,7 @@ def run(available_now: bool) -> None:
 
 
 def consume(spark: SparkSession, paths: LakehousePaths, brokers: str, topic: str,
-            available_now: bool) -> None:
+            available_now: bool, on_bronze_batch: Callable[[DataFrame], object] | None = None) -> None:
     """Use persistent offsets and de-duplicate retries by topic, partition and offset."""
     destination = paths.bronze_stream.as_uri()
 
@@ -65,6 +66,9 @@ def consume(spark: SparkSession, paths: LakehousePaths, brokers: str, topic: str
              .whenNotMatchedInsertAll().execute())
         else:
             rows.write.format("delta").partitionBy("received_date").save(destination)
+        if on_bronze_batch is not None:
+            # A failed publication fails the batch: retry uses the same transport key.
+            on_bronze_batch(rows)
 
     query = None
     try:

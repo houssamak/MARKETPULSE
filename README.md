@@ -9,6 +9,10 @@ Le parcours NiFi → Kafka → Bronze et les commandes PowerShell de soutenance 
 [la procédure temps réel/rejeu](docs/REALTIME_DEMO.md), avec les
 [preuves de validation](docs/REALTIME_VALIDATION.md).
 
+Les événements Replay/Live sont aussi publiés dans un
+[dashboard Superset dédié](docs/REALTIME_SUPERSET.md), rafraîchi toutes les dix secondes,
+via `demo_realtime.ps1 -Mode Drain` ou `-Mode Follow`.
+
 ## Infrastructure locale (Zakaria)
 
 La configuration Docker Compose et les profils de services sont decrits dans

@@ -270,6 +270,11 @@ services:
       MP_STREAM_METRICS_PATH: /mnt/marketpulse/monitoring/stream.json
       MP_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       MP_KAFKA_TOPIC: ${MP_KAFKA_TOPIC:-marketpulse.bars.v1}
+      MP_POSTGRES_HOST: postgres
+      MP_POSTGRES_PORT: "5432"
+      MP_POSTGRES_DB: marketpulse
+      MP_POSTGRES_USER: ${MARKETPULSE_DB_USER:?Set MARKETPULSE_DB_USER in .env}
+      MP_POSTGRES_PASSWORD: ${MARKETPULSE_DB_PASSWORD:?Set MARKETPULSE_DB_PASSWORD in .env}
       PYSPARK_PYTHON: python
       MLFLOW_TRACKING_URI: http://mlflow:5000
       HOME: /home/spark
@@ -334,6 +339,7 @@ services:
       - ./docker/superset/provision_marketpulse.py:/opt/marketpulse/provision_marketpulse.py:ro
       - ./docker/superset/provision_marketpulse_demo.py:/opt/marketpulse/provision_marketpulse_demo.py:ro
       - ./docker/superset/provision_marketpulse_enriched.py:/opt/marketpulse/provision_marketpulse_enriched.py:ro
+      - ./docker/superset/provision_marketpulse_realtime.py:/opt/marketpulse/provision_marketpulse_realtime.py:ro
       - ./scripts:/opt/marketpulse/scripts:ro
     command: ["/bin/sh", "/opt/marketpulse/superset-init.sh"]
     mem_limit: 768m

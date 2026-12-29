@@ -91,6 +91,8 @@ Prometheus collecte deux cibles, lui-même et `pipeline-exporter:9108`. Grafana 
 
 ## Superset : reconstruction, vues et lecteur
 
+Le [dashboard opérationnel Replay/Live](REALTIME_SUPERSET.md) complète les vues batch : `marketpulse.realtime_bars`, refresh 10 secondes, conservation des dernières observations et publication intégrée à `Drain`/`Follow`. URL : http://localhost:18088/superset/dashboard/marketpulse-realtime/ . Il possède son dataset autorisé au lecteur en plus des cinq datasets batch ci-dessous.
+
 `provision_marketpulse_enriched.py` reconstruit le dashboard enrichi à huit graphiques (quatre KPI, Top 10, évolution et deux tableaux), plus les trois dashboards Marché, Risque et Prévisions. Les identifiants de datasets/graphiques et les filtres Période/Symbole sont résolus à chaque initialisation. Les objets minimaux existants sont conservés.
 
 Les datasets virtuels `market_view`, `risk_view`, `prediction_comparison` utilisent seulement des SELECT sur les deux tables réelles. La variation porte sur les clôtures disponibles ; la courbe de risque est une moyenne de volatilités par action, pas celle d'un portefeuille. Le seuil 0,03 est pédagogique. La comparaison joint la **date cible** et une séance terminée ; observation et erreur restent NULL si la cible manque. Source, mode, provenance et dates métier/publication sont visibles dans les tableaux.

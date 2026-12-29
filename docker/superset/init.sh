@@ -52,6 +52,8 @@ with app.app_context():
     print(provision())
 PY
 
+python /opt/marketpulse/scripts/provision_realtime_dashboard.py
+
 python - <<'PY'
 from superset.app import create_app
 
